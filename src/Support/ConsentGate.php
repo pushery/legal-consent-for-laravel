@@ -5,15 +5,20 @@ declare(strict_types=1);
 namespace Pushery\LegalConsent\Support;
 
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Database\Query\Expression;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Database\Query\Grammars\MySqlGrammar;
+use Illuminate\Database\Query\Grammars\PostgresGrammar;
 use Illuminate\Support\Collection as SupportCollection;
 use Illuminate\Support\Facades\DB;
 use Pushery\LegalConsent\Enums\ConsentAction;
+use Pushery\LegalConsent\Enums\ConsentStanding;
 use Pushery\LegalConsent\Models\LegalConsent;
 use Pushery\LegalConsent\Models\LegalDocument;
+use Pushery\LegalConsent\Relations\StringKeyedMorphMany;
 use stdClass;
 
 /**
@@ -403,6 +408,182 @@ final class ConsentGate
         }
 
         return $standing;
+    }
+
+    /**
+     * Narrows a query over subjects to those whose standing on one document is $standing.
+     *
+     * A list filters by the words it shows, and the words come from the fold. A copy of the fold
+     * written next to the list would drift from it, so this one lives beside the original and states
+     * the same rules over the same rows:
+     *
+     *  - the newest accepting or ending row decides whether anything is held, and a neutral row
+     *    decides nothing, which is the fold keeping the prior state;
+     *  - the major held is that row's major;
+     *  - a request to opt in is pending while it is the newest row and nothing is held.
+     *
+     * Newest is the order the fold reads in, `accepted_at` and then `id`, so two rows written in the
+     * same second are told apart the same way. The rows are read under every spelling of the
+     * subject's type and, with tenancy on, in the current tenant only, as {@see standingRows()} reads
+     * them. {@see ConsentStanding::of()} classifies a standing that was read by the same rules.
+     *
+     * The conditions form one group, joined to the caller's with `and`, as `whereHas()` joins its own.
+     * A caller who combines conditions of their own with `or` groups them in a closure first.
+     *
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $subjects  a query over one subject model, such as `User::query()`
+     * @param  int  $majorInForce  the major a subject must hold to count as current; it decides only
+     *                             between {@see ConsentStanding::Current} and {@see ConsentStanding::Outdated}
+     * @return Builder<TModel>
+     */
+    public function whereStanding(Builder $subjects, string $documentKey, ConsentStanding $standing, int $majorInForce = 0): Builder
+    {
+        $types = SubjectTypes::of($subjects->getModel());
+        $subjectKey = $this->subjectKeyAsText($subjects);
+
+        $entries = fn (QueryBuilder $rows): QueryBuilder => $this->ledgerOf($rows, 'entry', $types, $subjectKey, $documentKey);
+        $holdsAny = fn (QueryBuilder $rows): QueryBuilder => $this->holdingIn($rows, $types, $subjectKey, $documentKey, null, $majorInForce);
+        $holdsBelow = fn (QueryBuilder $rows): QueryBuilder => $this->holdingIn($rows, $types, $subjectKey, $documentKey, '<', $majorInForce);
+        $holdsInForce = fn (QueryBuilder $rows): QueryBuilder => $this->holdingIn($rows, $types, $subjectKey, $documentKey, '>=', $majorInForce);
+        $requested = fn (QueryBuilder $rows): QueryBuilder => $this->pendingRequestIn($rows, $types, $subjectKey, $documentKey);
+
+        return $subjects->where(static fn (Builder $constrained): Builder => match ($standing) {
+            ConsentStanding::None => $constrained->whereNotExists($entries),
+            ConsentStanding::Ended => $constrained->whereExists($entries)->whereNotExists($holdsAny)->whereNotExists($requested),
+            ConsentStanding::Pending => $constrained->whereExists($requested)->whereNotExists($holdsAny),
+            ConsentStanding::Outdated => $constrained->whereExists($holdsBelow),
+            ConsentStanding::Current => $constrained->whereExists($holdsInForce),
+        });
+    }
+
+    /**
+     * The subject's key as the text `subject_id` holds, inside a statement.
+     *
+     * The comparison is between two columns, so no bound parameter carries a type the server could
+     * infer from. PostgreSQL has no operator between a varchar and an integer or uuid key, and MySQL
+     * would compare both sides as doubles. So the key is cast on the subject's side, `as text` on
+     * PostgreSQL and `as char` on MySQL, which leaves the ledger's `(subject_type, subject_id)` index
+     * usable. SQLite compares a text column with an integer one exactly, so the column stays as it is
+     * there. {@see StringKeyedMorphMany::getRelationExistenceQuery()}
+     * casts the same way for `whereHas()`.
+     *
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $subjects
+     */
+    private function subjectKeyAsText(Builder $subjects): Expression|string
+    {
+        $query = $subjects->getQuery();
+        $grammar = $query->getGrammar();
+        $column = $subjects->getModel()->getQualifiedKeyName();
+
+        $textType = match (true) {
+            $grammar instanceof PostgresGrammar => 'text',
+            $grammar instanceof MySqlGrammar => 'char',
+            default => null,
+        };
+
+        return $textType === null ? $column : $query->raw('cast('.$grammar->wrap($column).' as '.$textType.')');
+    }
+
+    /**
+     * One subject's rows for one document, as a subquery of a condition on the subject.
+     *
+     * The subject's key stands on the left of the comparison, the side of `whereColumn()` that takes
+     * an expression.
+     *
+     * @param  non-empty-list<string>  $types
+     */
+    private function ledgerOf(QueryBuilder $rows, string $alias, array $types, Expression|string $subjectKey, string $documentKey): QueryBuilder
+    {
+        $tenant = app(TenantContext::class);
+
+        return $rows->selectRaw('1')
+            ->from('legal_consents as '.$alias)
+            ->whereIn($alias.'.subject_type', $types)
+            ->whereColumn($subjectKey, '=', $alias.'.subject_id')
+            ->where($alias.'.document_key', $documentKey)
+            ->when($tenant->enabled(), fn (QueryBuilder $query): QueryBuilder => $query->where($alias.'.tenant_id', $tenant->current()));
+    }
+
+    /**
+     * The row a live holding stands on: an accepting row with no accepting or ending row after it.
+     * With an operator, the major of that row is compared with $major as well.
+     *
+     * @param  non-empty-list<string>  $types
+     * @param  '<'|'>='|null  $operator
+     */
+    private function holdingIn(QueryBuilder $rows, array $types, Expression|string $subjectKey, string $documentKey, ?string $operator, int $major): QueryBuilder
+    {
+        $holding = $this->ledgerOf($rows, 'holding', $types, $subjectKey, $documentKey)
+            ->whereIn('holding.action', $this->actionValues(ConsentAction::accepting()));
+
+        if ($operator !== null) {
+            $holding->where('holding.document_major_version', $operator, $major);
+        }
+
+        return $holding->whereNotExists(fn (QueryBuilder $later): QueryBuilder => $this->laterIn($later, 'holding', $types, $this->decisiveActions()));
+    }
+
+    /**
+     * A request to opt in that is the newest row of the subject's ledger for the document.
+     *
+     * @param  non-empty-list<string>  $types
+     */
+    private function pendingRequestIn(QueryBuilder $rows, array $types, Expression|string $subjectKey, string $documentKey): QueryBuilder
+    {
+        return $this->ledgerOf($rows, 'request', $types, $subjectKey, $documentKey)
+            ->where('request.action', ConsentAction::OptInRequested->value)
+            ->whereNotExists(fn (QueryBuilder $later): QueryBuilder => $this->laterIn($later, 'request', $types, null));
+    }
+
+    /**
+     * A row of the same subject and document that the fold reads after the row of $alias: a later
+     * `accepted_at`, or the same one and a higher `id`. With $actions, only rows of those actions count.
+     *
+     * @param  non-empty-list<string>  $types
+     * @param  list<string>|null  $actions
+     */
+    private function laterIn(QueryBuilder $rows, string $alias, array $types, ?array $actions): QueryBuilder
+    {
+        $tenant = app(TenantContext::class);
+        $later = 'after_'.$alias;
+
+        return $rows->selectRaw('1')
+            ->from('legal_consents as '.$later)
+            ->whereIn($later.'.subject_type', $types)
+            ->whereColumn($later.'.subject_id', $alias.'.subject_id')
+            ->whereColumn($later.'.document_key', $alias.'.document_key')
+            ->when($tenant->enabled(), fn (QueryBuilder $query): QueryBuilder => $query->where($later.'.tenant_id', $tenant->current()))
+            ->when($actions !== null, fn (QueryBuilder $query): QueryBuilder => $query->whereIn($later.'.action', $actions ?? []))
+            ->where(fn (QueryBuilder $after): QueryBuilder => $after
+                ->whereColumn($later.'.accepted_at', '>', $alias.'.accepted_at')
+                ->orWhere(fn (QueryBuilder $tie): QueryBuilder => $tie
+                    ->whereColumn($later.'.accepted_at', '=', $alias.'.accepted_at')
+                    ->whereColumn($later.'.id', '>', $alias.'.id')));
+    }
+
+    /**
+     * The actions that decide whether anything is held: every action that is not neutral.
+     *
+     * @return list<string>
+     */
+    private function decisiveActions(): array
+    {
+        return $this->actionValues(array_values(array_filter(
+            ConsentAction::cases(),
+            static fn (ConsentAction $action): bool => ! $action->isNeutral(),
+        )));
+    }
+
+    /**
+     * @param  list<ConsentAction>  $actions
+     * @return list<string>
+     */
+    private function actionValues(array $actions): array
+    {
+        return array_map(static fn (ConsentAction $action): string => $action->value, $actions);
     }
 
     /**

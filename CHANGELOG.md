@@ -4,6 +4,12 @@ All notable changes to `pushery/legal-consent-for-laravel` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and
 the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.64.0] - 2026-12-01
+
+### Added
+
+- **A query over people can be narrowed to their standing on a document.** `ConsentGate::whereStanding()` keeps the people whose ledger reads that way, by the same rules `standingFor()` folds it with, on PostgreSQL, MySQL and SQLite: `$gate->whereStanding(User::query(), 'terms', ConsentStanding::Outdated, majorInForce: 3)` lists everybody who holds a major of the terms below 3. `ConsentStanding::of()` names the standing of one entry that `standingFor()` or `standingsFor()` read, so a list filters its consent column by the same words it shows: `None`, `Ended`, `Pending`, `Outdated` and `Current`. Which major counts as in force is the caller's to pass. The recording guide has a section on it.
+
 ## [0.63.1] - 2026-11-28
 
 ### Security
@@ -3546,7 +3552,8 @@ its recorded row from the same resolution, so the consent section stays dormant 
   consumed `fallback_locale`, and locale validation on publish.
 - Publishable config, de/en translations, and optional framework-agnostic Blade UI stubs.
 
-[Unreleased]: https://github.com/pushery/legal-consent-for-laravel/compare/v0.63.1...HEAD
+[Unreleased]: https://github.com/pushery/legal-consent-for-laravel/compare/v0.64.0...HEAD
+[0.64.0]: https://github.com/pushery/legal-consent-for-laravel/compare/v0.63.1...v0.64.0
 [0.63.1]: https://github.com/pushery/legal-consent-for-laravel/compare/v0.63.0...v0.63.1
 [0.63.0]: https://github.com/pushery/legal-consent-for-laravel/compare/v0.62.1...v0.63.0
 [0.62.1]: https://github.com/pushery/legal-consent-for-laravel/compare/v0.62.0...v0.62.1

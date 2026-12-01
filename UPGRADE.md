@@ -4,6 +4,10 @@ This guide documents the changes you need to make when upgrading between
 breaking versions of `pushery/legal-consent-for-laravel`. Because the package is
 still `0.x`, a **minor** bump may contain breaking changes (SemVer `0.y.z`).
 
+## 0.63.1 → 0.64.0
+
+**Nothing is required of you.**
+
 ## 0.63.0 → 0.63.1
 
 **Nothing is required of you**, unless your queue workers run with another `APP_KEY` than the application that sends the notices.
