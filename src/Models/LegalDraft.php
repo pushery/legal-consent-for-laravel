@@ -46,7 +46,7 @@ class LegalDraft extends Model
     /**
      * Nothing is mass-assignable. `body` is the sole input to the editor's raw-HTML `{!! !!}`
      * preview, and the sanitize-on-store invariant lives entirely in {@see LegalDraftWriter} (which
-     * writes via forceFill, bypassing this guard). Blocking mass-assignment makes "the
+     * writes through setAttribute(), past this guard). Blocking mass-assignment makes "the
      * writer is the only door" structural: a stray LegalDraft::create($input) / ->fill($input) can
      * never land an unsanitized body straight into the preview sink.
      *
@@ -69,7 +69,12 @@ class LegalDraft extends Model
      */
     public function advanceRevision(array $attributes, ?int $expectedRevision = null): bool
     {
-        $this->forceFill($attributes);
+        // Column by column through setAttribute(), which reads no guard: nothing on this model is
+        // mass-assignable, and the writer reaches its columns through this method.
+        foreach ($attributes as $column => $value) {
+            $this->setAttribute($column, $value);
+        }
+
         $this->fireModelEvent('updating', false);
 
         $query = $this->setKeysForSaveQuery($this->newQueryWithoutScopes());

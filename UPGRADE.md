@@ -4,6 +4,16 @@ This guide documents the changes you need to make when upgrading between
 breaking versions of `pushery/legal-consent-for-laravel`. Because the package is
 still `0.x`, a **minor** bump may contain breaking changes (SemVer `0.y.z`).
 
+## 0.64.0 → 0.65.0
+
+**Run `php artisan migrate`.** Migration 000043 gives an installation updated from an early release the index names and the default of `legal_documents.source_driver` that a fresh installation has, and leaves a fresh installation as it is. If you keep the package's migrations in your application, copy the file from `vendor/pushery/legal-consent-for-laravel/database/migrations`: publishing them again writes each migration a second time under a new date.
+
+Beyond that, nothing is required of you, unless your application runs a WireKit older than 2.75.0 or published the WireKit banner.
+
+**Update `pushery/wirekit` to 2.75.0 or newer to keep the WireKit views.** With an older WireKit the package serves its plain views.
+
+**Give a published WireKit banner its three names.** A copy of `wirekit/consent-banner.blade.php` published before keeps the one name "Legal notices" for every kind of change until it uses the keys `banner_label_reconsent`, `banner_label_info` and `banner_label_deemed`.
+
 ## 0.63.1 → 0.64.0
 
 **Nothing is required of you.**

@@ -21,6 +21,11 @@
         @endif
     </div>
 
+    {{-- A region of its own for the wait, beside the one above. Once the submit has run for a second it
+         says that it is still running. The kit says that for every button that carries
+         `loading-target`, and its button has none: the action sits on the form. --}}
+    <div role="status" aria-live="polite" class="sr-only"><span wire:loading.delay.longest wire:target="submit">{{ __('legal-consent::ui.working') }}</span></div>
+
     {{-- The deemed-consent changes that have not taken effect yet, as in the plain view: the notice
          and the banner send the subject here, so the objection has to be possible here, and after the
          window the termination the notice promises until the change takes effect stays on offer

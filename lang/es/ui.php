@@ -55,6 +55,9 @@ return [
     // Accessible name for the banner region (it is a `complementary`/`region` landmark,
     // not a live region — a live region present at page load never announces anyway).
     'banner_label' => 'Avisos legales',
+    'banner_label_reconsent' => 'Avisos legales: consentimiento necesario',
+    'banner_label_info' => 'Avisos legales: para información',
+    'banner_label_deemed' => 'Avisos legales: plazo de oposición',
 
     // The countdown's expired states — a statement about the subject's position, so each
     // is translated, never left to an English fallback on a legal surface.
@@ -62,8 +65,13 @@ return [
     'objection_closed' => 'Plazo de oposición cerrado',
     'submit' => 'Aceptar y continuar',
     // Shown beside the submit while the request is in flight; the button itself carries
-    // aria-busy, so this is the sighted half of the same state.
+    // aria-busy, so this is the sighted half of the same state. A screen's status region
+    // says it as well once an action has run for a second.
     'working' => 'Un momento…',
+    // Read after the name of a link that opens a new tab, as its description. It stands
+    // apart from the link, so it is spoken in the language of the page rather than the
+    // language of the document the link names.
+    'opens_in_new_tab' => 'Se abre en una pestaña nueva.',
     'all_current' => 'Todo está al día — no hay nada que hacer.',
     // The one state a settings screen must not blur: a new major version is waiting, so
     // this is the invitation to do voluntarily what the gate will otherwise compel.

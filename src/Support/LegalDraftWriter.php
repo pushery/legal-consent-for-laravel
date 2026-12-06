@@ -255,14 +255,21 @@ readonly class LegalDraftWriter
                 // transaction into a SAVEPOINT, so this costs one savepoint and nothing else.
                 return DB::transaction(function () use ($key, $locale, $attributes): LegalDraft {
                     // Saved through the model so the tenant stamp (BelongsToTenant's creating hook) lands.
+                    // The columns go in one by one through setAttribute(), which reads no guard, because
+                    // nothing on the model is mass-assignable.
                     $draft = LegalDraft::resolve();
-                    $draft->forceFill(array_merge([
+                    $columns = array_merge([
                         'key' => $key,
                         'locale' => $locale,
                         'body' => '',
                         'content_hash' => $this->pipeline->hashOf(''),
                         'revision' => 1,
-                    ], $attributes));
+                    ], $attributes);
+
+                    foreach ($columns as $column => $value) {
+                        $draft->setAttribute($column, $value);
+                    }
+
                     $draft->save();
 
                     return $draft;

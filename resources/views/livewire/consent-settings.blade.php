@@ -4,6 +4,11 @@
     (withdrawable) shows a one-click withdraw control (Art. 7(3)). Style freely.
 --}}
 <div class="legal-consent-settings">
+    {{-- The links below that open a new tab name this element as their description. It stands apart
+         from them, so it is spoken in the page's language while a title keeps the language of its
+         document, and `hidden` keeps it off the screen without a stylesheet. --}}
+    @php($tabHint = 'legal-consent-tab-hint-'.bin2hex(random_bytes(4)))
+    <span id="{{ $tabHint }}" hidden>{{ __('legal-consent::ui.opens_in_new_tab') }}</span>
     {{-- Left out where the embedding page titles itself (`:heading="false"`); the group headings then
          take the level it leaves free. `?? true` for a render outside the component. --}}
     @php($groupLevel = ($heading ?? true) ? 3 : 2)
@@ -18,6 +23,13 @@
          x-effect re-runs whenever $wire.status changes, i.e. exactly when a withdrawal sets it. --}}
     <p role="status" aria-live="polite" tabindex="-1" wire:key="lc-settings-status"
         x-effect="$wire.statusNonce > 0 && $el.focus()"><span wire:key="lc-settings-status-{{ $statusNonce }}">{{ $status ?? '' }}</span></p>
+
+    {{-- A region of its own for the wait, beside the one above. Once an action has run for a second it
+         says that the action is still running, as the WireKit buttons do: the button reports the wait
+         only through `aria-busy`, which a screen reader does not announce. The region stays in the
+         page, because one inserted together with its text is not announced, and Livewire keeps the
+         line hidden until the second has passed. --}}
+    <div role="status" aria-live="polite" class="legal-consent-busy-status"><span class="legal-consent-busy" wire:loading.delay.longest wire:target="withdraw, grant">{{ __('legal-consent::ui.working') }}</span></div>
 
     {{-- The all-empty case gets one sentence instead of three headings over nothing. It is not the
          edge case it looks like: the groups are built from the `legal_documents` table, which is
@@ -47,7 +59,7 @@
                 @php($lang = \Pushery\LegalConsent\Support\ContentLanguage::differingFrom($item['locale'] ?? null))
                 <li>
                     @if (($item['url'] ?? null) !== null)
-                        <a href="{{ $item['url'] }}"@if ($lang !== null) hreflang="{{ $lang }}" lang="{{ $lang }}"@endif target="_blank" rel="noopener noreferrer">{{ $item['title'] }}</a>
+                        <a href="{{ $item['url'] }}"@if ($lang !== null) hreflang="{{ $lang }}" lang="{{ $lang }}"@endif aria-describedby="{{ $tabHint }}" target="_blank" rel="noopener noreferrer">{{ $item['title'] }}</a>
                     @else
                         <span @if ($lang !== null) lang="{{ $lang }}"@endif>{{ $item['title'] }}</span>
                     @endif
@@ -74,7 +86,7 @@
                 @php($lang = \Pushery\LegalConsent\Support\ContentLanguage::differingFrom($item['locale'] ?? null))
                 <li>
                     @if (($item['url'] ?? null) !== null)
-                        <a href="{{ $item['url'] }}"@if ($lang !== null) hreflang="{{ $lang }}" lang="{{ $lang }}"@endif target="_blank" rel="noopener noreferrer">{{ $item['title'] }}</a>
+                        <a href="{{ $item['url'] }}"@if ($lang !== null) hreflang="{{ $lang }}" lang="{{ $lang }}"@endif aria-describedby="{{ $tabHint }}" target="_blank" rel="noopener noreferrer">{{ $item['title'] }}</a>
                     @else
                         <span @if ($lang !== null) lang="{{ $lang }}"@endif>{{ $item['title'] }}</span>
                     @endif
@@ -101,7 +113,7 @@
                 @php($lang = \Pushery\LegalConsent\Support\ContentLanguage::differingFrom($item['locale'] ?? null))
                 <li>
                     @if (($item['url'] ?? null) !== null)
-                        <a href="{{ $item['url'] }}"@if ($lang !== null) hreflang="{{ $lang }}" lang="{{ $lang }}"@endif target="_blank" rel="noopener noreferrer">{{ $item['title'] }}</a>
+                        <a href="{{ $item['url'] }}"@if ($lang !== null) hreflang="{{ $lang }}" lang="{{ $lang }}"@endif aria-describedby="{{ $tabHint }}" target="_blank" rel="noopener noreferrer">{{ $item['title'] }}</a>
                     @else
                         <span @if ($lang !== null) lang="{{ $lang }}"@endif>{{ $item['title'] }}</span>
                     @endif
