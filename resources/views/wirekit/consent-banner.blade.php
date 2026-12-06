@@ -1,7 +1,7 @@
 {{--
     WireKit-native variant of the change banners. Publish with `--tag=legal-consent-wirekit`.
 
-    Built from real `x-wirekit::*` components. Needs `pushery/wirekit` >= 2.74.1, the floor the
+    Built from real `x-wirekit::*` components. Needs `pushery/wirekit` >= 2.75.0, the floor the
     provider itself applies (`LegalConsentServiceProvider::WIREKIT_MINIMUM`), and `@wirekitScripts`
     in the layout for the live countdown.
 
@@ -9,7 +9,8 @@
     access stops), an InfoPush heads-up (nothing to do), and a DeemedConsent objection window
     (silence binds unless you object). Each is a named `region` landmark — an aria-live region
     present at page load never announces, so the banner is made discoverable via landmark
-    navigation instead of a live region that would do nothing.
+    navigation instead of a live region that would do nothing. Each carries a name of its own,
+    because two kinds can stand at once, and a list of landmarks tells them apart by name alone.
 
     $pending:       list{key, title, version, enforce_from, days_left}  — re-consent countdown
     $informational: list{key, title, version, effective_from, offers_termination} — info-only
@@ -33,7 +34,7 @@
 @endphp
 
 @if (! empty($pending))
-    <x-wirekit::callout intent="warning" role="region" :aria-label="__('legal-consent::ui.banner_label')" class="legal-consent-banner">
+    <x-wirekit::callout intent="warning" role="region" :aria-label="__('legal-consent::ui.banner_label_reconsent')" class="legal-consent-banner">
         <x-wirekit::stack gap="sm">
             @foreach ($pending as $item)
                 <x-wirekit::stack :gap="'xs'" class="legal-consent-banner__item">
@@ -90,7 +91,7 @@
          names the document it opens and nothing else: it used to carry the re-consent label,
          and "Review now" directly after "no action required" asked for the very action this
          banner exists not to ask for. --}}
-    <x-wirekit::callout intent="info" role="region" :aria-label="__('legal-consent::ui.banner_label')" class="legal-consent-banner legal-consent-banner--info">
+    <x-wirekit::callout intent="info" role="region" :aria-label="__('legal-consent::ui.banner_label_info')" class="legal-consent-banner legal-consent-banner--info">
         <x-wirekit::stack gap="sm">
             @foreach ($informational as $item)
                 <x-wirekit::text>
@@ -112,7 +113,7 @@
 @if (! empty($deemed))
     {{-- Deemed consent: the objection window. The countdown is the § 308 Nr. 5 lit. a period —
          the subject must be able to see how long they still have to object. --}}
-    <x-wirekit::callout intent="warning" role="region" :aria-label="__('legal-consent::ui.banner_label')" class="legal-consent-banner legal-consent-banner--deemed">
+    <x-wirekit::callout intent="warning" role="region" :aria-label="__('legal-consent::ui.banner_label_deemed')" class="legal-consent-banner legal-consent-banner--deemed">
         <x-wirekit::stack gap="sm">
             @foreach ($deemed as $item)
                 <x-wirekit::stack :gap="'xs'">

@@ -33,6 +33,13 @@
              the DOM so a live region added together with its text still announces. --}}
         <p role="status" aria-live="polite" wire:key="legal-text-editor-status"><span wire:key="legal-text-editor-status-{{ $statusNonce }}">{{ $status }}</span></p>
 
+        {{-- A region of its own for the wait, beside the one above. Once an action has run for a second it
+             says that the action is still running, as the WireKit buttons do: the button reports the wait
+             only through `aria-busy`, which a screen reader does not announce. The region stays in the
+             page, because one inserted together with its text is not announced, and Livewire keeps the
+             line hidden until the second has passed. --}}
+        <div role="status" aria-live="polite" class="legal-consent-busy-status"><span class="legal-consent-busy" wire:loading.delay.longest wire:target="save, saveAndRelease, translate, markReviewed, discard, confirmRelease, publishTranslation, publishFirst, releaseDeemed">{{ __('legal-consent::ui.working') }}</span></div>
+
         {{-- WCAG 4.1.3: the stale-source warning stays always-present and only its inner text is gated,
              so a staleness that flips true as the result of a Livewire action is still announced (an
              @if that inserts the whole role="alert" with its text would not be). --}}

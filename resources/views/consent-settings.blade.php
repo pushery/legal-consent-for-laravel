@@ -27,6 +27,11 @@
     Pointing it at your own route still works: publish this stub and set the key yourself.
 --}}
 <section class="legal-consent-settings">
+    {{-- The links below that open a new tab name this element as their description. It stands apart
+         from them, so it is spoken in the page's language while a title keeps the language of its
+         document, and `hidden` keeps it off the screen without a stylesheet. --}}
+    @php($tabHint = 'legal-consent-tab-hint-'.bin2hex(random_bytes(4)))
+    <span id="{{ $tabHint }}" hidden>{{ __('legal-consent::ui.opens_in_new_tab') }}</span>
     <h2>{{ __('legal-consent::ui.settings_heading') }}</h2>
 
     {{-- The result of the redirect the bundled withdrawal route answers with.
@@ -67,7 +72,7 @@
                 @php($lang = \Pushery\LegalConsent\Support\ContentLanguage::differingFrom($contract['locale'] ?? null))
                 <li>
                     @if (($contract['url'] ?? null) !== null)
-                        <a href="{{ $contract['url'] }}"@if ($lang !== null) hreflang="{{ $lang }}" lang="{{ $lang }}"@endif target="_blank" rel="noopener noreferrer">{{ $contract['title'] }}</a>
+                        <a href="{{ $contract['url'] }}"@if ($lang !== null) hreflang="{{ $lang }}" lang="{{ $lang }}"@endif aria-describedby="{{ $tabHint }}" target="_blank" rel="noopener noreferrer">{{ $contract['title'] }}</a>
                     @else
                         <span @if ($lang !== null) lang="{{ $lang }}"@endif>{{ $contract['title'] }}</span>
                     @endif
@@ -93,7 +98,7 @@
                 @php($lang = \Pushery\LegalConsent\Support\ContentLanguage::differingFrom($acknowledgement['locale'] ?? null))
                 <li>
                     @if (($acknowledgement['url'] ?? null) !== null)
-                        <a href="{{ $acknowledgement['url'] }}"@if ($lang !== null) hreflang="{{ $lang }}" lang="{{ $lang }}"@endif target="_blank" rel="noopener noreferrer">{{ $acknowledgement['title'] }}</a>
+                        <a href="{{ $acknowledgement['url'] }}"@if ($lang !== null) hreflang="{{ $lang }}" lang="{{ $lang }}"@endif aria-describedby="{{ $tabHint }}" target="_blank" rel="noopener noreferrer">{{ $acknowledgement['title'] }}</a>
                     @else
                         <span @if ($lang !== null) lang="{{ $lang }}"@endif>{{ $acknowledgement['title'] }}</span>
                     @endif
@@ -119,7 +124,7 @@
                 @php($lang = \Pushery\LegalConsent\Support\ContentLanguage::differingFrom($consent['locale'] ?? null))
                 <li>
                     @if (($consent['url'] ?? null) !== null)
-                        <a href="{{ $consent['url'] }}"@if ($lang !== null) hreflang="{{ $lang }}" lang="{{ $lang }}"@endif target="_blank" rel="noopener noreferrer">{{ $consent['title'] }}</a>
+                        <a href="{{ $consent['url'] }}"@if ($lang !== null) hreflang="{{ $lang }}" lang="{{ $lang }}"@endif aria-describedby="{{ $tabHint }}" target="_blank" rel="noopener noreferrer">{{ $consent['title'] }}</a>
                     @else
                         <span @if ($lang !== null) lang="{{ $lang }}"@endif>{{ $consent['title'] }}</span>
                     @endif

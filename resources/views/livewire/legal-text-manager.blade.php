@@ -35,6 +35,13 @@
         <p role="status" aria-live="polite" tabindex="-1" wire:key="legal-text-manager-status"
             x-effect="$wire.statusNonce > 0 && $el.focus()"><span wire:key="legal-text-manager-status-{{ $statusNonce }}">{{ $status }}</span></p>
 
+        {{-- A region of its own for the wait, beside the one above. Once an action has run for a second it
+             says that the action is still running, as the WireKit buttons do: the button reports the wait
+             only through `aria-busy`, which a screen reader does not announce. The region stays in the
+             page, because one inserted together with its text is not announced, and Livewire keeps the
+             line hidden until the second has passed. --}}
+        <div role="status" aria-live="polite" class="legal-consent-busy-status"><span class="legal-consent-busy" wire:loading.delay.longest wire:target="releaseAll">{{ __('legal-consent::ui.working') }}</span></div>
+
         <p>{{ __('legal-consent::ui.admin_policy') }}</p>
 
         {{-- The grid has Document + one column per locale + Release, so it can exceed a narrow

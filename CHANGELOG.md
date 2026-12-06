@@ -4,6 +4,26 @@ All notable changes to `pushery/legal-consent-for-laravel` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and
 the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.65.0] - 2026-12-06
+
+### Added
+
+- **`legal-consent:doctor` says when nothing runs the retention sweep, and when nothing hears it.** While no entry of the scheduler runs `legal-consent:prune`, consents and notices past `retention_after_end` are never deleted, and the doctor now says so. Once an entry runs it, the doctor says so while the heartbeat of the sweep reaches only the `NullMonitor`, because a sweep that stops then goes unnoticed. A scheduler that cannot be read, such as one stopped by a `schedule.minute` outside 0 to 59, is named with its reason. None of the three fails the command, because a sweep that runs from a cron line or a job is fine and the doctor cannot see it.
+
+### Changed
+
+- **The WireKit views are chosen from WireKit 2.75.0 on.** A host on WireKit 2.74.1 or older gets the plain views until it updates WireKit, and the suggestion names 2.75.0.
+
+### Fixed
+
+- **The WireKit banner names each kind of change on its own.** The re-consent countdown, the info-only notice and the objection window each stood as a region named "Legal notices", so with two kinds at once a list of landmarks showed two entries nobody could tell apart, which axe reports as `landmark-unique`. They are named "Legal notices: consent needed", "Legal notices: for information" and "Legal notices: objection period" now, in all seven languages. The plain views hold every kind in one region and are unchanged.
+
+  **Upgrade:** nothing for an application that renders the package's views. A published copy of `wirekit/consent-banner.blade.php` keeps the one name until it takes the keys `banner_label_reconsent`, `banner_label_info` and `banner_label_deemed`.
+- **The plain views say that a link opens a new tab, and every screen says that an action is still running once it has run for a second.** Each link of the plain views that opens a document in a new tab names a hidden sentence as its description, in the language of the page, where WireKit's link adds "(opens in new tab)". The consent settings, the re-consent form and the two admin screens carry a status region of their own that says "Working…" after a second of waiting, because the `aria-busy` of a button reaches no screen reader. On the WireKit screens the kit says it for every button with `loading-target`, and the region covers the two actions without one, the release of a whole document and the re-consent submit. In the plain views the line carries the class `legal-consent-busy` inside `legal-consent-busy-status`, for a host that styles them.
+- **An installation updated from an early release names two of its indexes and the default of `source_driver` as a fresh one does.** Migration `0001_01_01_000043_give_an_updated_install_the_index_names_and_the_default_of_a_fresh_one` renames the index over `legal_consents (document_key, document_major_version, action)` and the one over `legal_documents (key, locale, is_active, enforce_from)` where they stand under the names Laravel generated, with or without the table prefix, or under the name a release gave before these names took the prefix. On PostgreSQL and MySQL it sets the default of `legal_documents.source_driver` to `markdown`, the default of a fresh installation. A fresh installation is left as it is. SQLite keeps the default it has, because changing it there rebuilds the table and drops the triggers that guard its proof columns; no row the package writes reads that default, since every published version names its source.
+
+  **Upgrade:** `php artisan migrate` runs the new migration. An application that keeps the package's migrations in its own `database/migrations` copies the file from `vendor/pushery/legal-consent-for-laravel/database/migrations`, because publishing the migrations again writes each of them a second time under a new date.
+
 ## [0.64.0] - 2026-12-01
 
 ### Added
@@ -3552,7 +3572,8 @@ its recorded row from the same resolution, so the consent section stays dormant 
   consumed `fallback_locale`, and locale validation on publish.
 - Publishable config, de/en translations, and optional framework-agnostic Blade UI stubs.
 
-[Unreleased]: https://github.com/pushery/legal-consent-for-laravel/compare/v0.64.0...HEAD
+[Unreleased]: https://github.com/pushery/legal-consent-for-laravel/compare/v0.65.0...HEAD
+[0.65.0]: https://github.com/pushery/legal-consent-for-laravel/compare/v0.64.0...v0.65.0
 [0.64.0]: https://github.com/pushery/legal-consent-for-laravel/compare/v0.63.1...v0.64.0
 [0.63.1]: https://github.com/pushery/legal-consent-for-laravel/compare/v0.63.0...v0.63.1
 [0.63.0]: https://github.com/pushery/legal-consent-for-laravel/compare/v0.62.1...v0.63.0

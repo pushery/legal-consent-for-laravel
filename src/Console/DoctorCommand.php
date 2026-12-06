@@ -7,6 +7,7 @@ namespace Pushery\LegalConsent\Console;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Console\Command;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Database\Connection;
 use Illuminate\Database\QueryException;
 use Illuminate\Routing\Exceptions\UrlGenerationException;
@@ -20,6 +21,7 @@ use Pushery\LegalConsent\Content\Drivers\DraftDocumentSource;
 use Pushery\LegalConsent\Content\Drivers\MarkdownFilesDriver;
 use Pushery\LegalConsent\Content\RawDocument;
 use Pushery\LegalConsent\Content\SourceFactory;
+use Pushery\LegalConsent\Contracts\LegalConsentMonitor;
 use Pushery\LegalConsent\Enums\DocumentType;
 use Pushery\LegalConsent\Enums\NoticeMode;
 use Pushery\LegalConsent\Http\Middleware\EnsureLegalConsent;
@@ -34,6 +36,7 @@ use Pushery\LegalConsent\Support\DocumentTitle;
 use Pushery\LegalConsent\Support\IntegerSetting;
 use Pushery\LegalConsent\Support\LedgerHashChain;
 use Pushery\LegalConsent\Support\LegalDocumentPublisher;
+use Pushery\LegalConsent\Support\NullMonitor;
 use Pushery\LegalConsent\Support\RegistrationConsentRecorder;
 use Pushery\LegalConsent\Support\RetentionCutoffs;
 use Pushery\LegalConsent\Support\RetentionPeriod;
@@ -1087,6 +1090,38 @@ final class DoctorCommand extends Command
         return $findings;
     }
 
+    /**
+     * Whether an entry of the scheduler runs `legal-consent:prune`. Any entry whose command names it
+     * counts: the one `legal-consent.schedule.prune` adds, and one the application writes itself,
+     * also under a runner that wraps the command.
+     */
+    private function pruneIsScheduled(): bool
+    {
+        // schedule-gate-ok: reads the entries to report on them, and registers none
+        foreach ($this->laravel->make(Schedule::class)->events() as $event) {
+            if (str_contains((string) $event->command, 'legal-consent:prune')) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Whether the heartbeat of `legal-consent:prune` reaches the null monitor and nothing else. */
+    private function pruneHeartbeatReachesNobody(): bool
+    {
+        return $this->boundMonitor() instanceof NullMonitor;
+    }
+
+    /**
+     * The monitor the application binds, read as the contract. The binding is the application's to
+     * replace, so the doctor asks about the object the container hands out, whichever class that is.
+     */
+    private function boundMonitor(): LegalConsentMonitor
+    {
+        return $this->laravel->make(LegalConsentMonitor::class);
+    }
+
     public function handle(): int
     {
         $variantFinding = $this->uiVariantFinding();
@@ -1097,6 +1132,19 @@ final class DoctorCommand extends Command
             CarbonImmutable::now(),
         );
         $documentRetentionProblems = RetentionCutoffs::problems(config('legal-consent.retention_by_document', []), CarbonImmutable::now());
+        $scheduleUnreadable = null;
+
+        // Reading the schedule runs every callback that fills it, and one of them refuses a
+        // `legal-consent.schedule.minute` that is no minute of an hour. The doctor reports what
+        // stopped it rather than stop with it.
+        try {
+            $pruneScheduled = $this->pruneIsScheduled();
+        } catch (Throwable $exception) {
+            $pruneScheduled = false;
+            $scheduleUnreadable = $exception->getMessage();
+        }
+
+        $pruneUnheard = $pruneScheduled && $this->pruneHeartbeatReachesNobody();
         $confirmWindowProblem = ConfirmationWindow::problem(config('legal-consent.double_opt_in.confirm_within'));
         $editorRoute = $this->unresolvableEditorRoute();
         $uncacheable = $this->uncacheableKeys();
@@ -1210,6 +1258,29 @@ final class DoctorCommand extends Command
 
             $this->line('  `legal-consent:prune` refuses to run with it, so nothing past its retention is removed');
             $this->line('  until the value is fixed.');
+            $this->newLine();
+        }
+
+        // Neither finding fails the command: a prune that runs from a cron line or a job is fine,
+        // and the doctor cannot see one.
+        if ($scheduleUnreadable !== null) {
+            $this->newLine();
+            $this->warn('The scheduler could not be read, so whether anything runs `legal-consent:prune` is unknown:');
+            $this->line(OutputFormatter::escape("  {$scheduleUnreadable}"));
+            $this->newLine();
+        } elseif (! $pruneScheduled) {
+            $this->newLine();
+            $this->warn('Nothing in the scheduler runs `legal-consent:prune`:');
+            $this->line('  consents and notices past their retention are never deleted. Set');
+            $this->line('  legal-consent.schedule.prune to true, or schedule the command yourself. A prune that');
+            $this->line('  runs outside the scheduler, from a cron line or a job, is fine; then this is not for you.');
+            $this->newLine();
+        } elseif ($pruneUnheard) {
+            $this->newLine();
+            $this->warn('`legal-consent:prune` reports to no monitor:');
+            $this->line('  LegalConsentMonitor is bound to the null monitor, so a prune that stops running, or');
+            $this->line('  fails every night, goes unnoticed. Bind the contract to your monitoring to hear its');
+            $this->line('  heartbeat.');
             $this->newLine();
         }
 

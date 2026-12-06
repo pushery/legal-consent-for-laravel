@@ -908,12 +908,18 @@ readonly class DefaultConsentManager implements ConsentManager
                         $chain->stampRootBoundary();
                     }
 
-                    // forceFill()+save(): the attributes are a runtime-assembled array<string, mixed>
-                    // (prev_record_hash is set here), which create()'s shaped-array type would reject —
-                    // and the model is guarded against mass assignment ($guarded = ['*']), so filling a
+                    // setAttribute() column by column, then save(): the attributes are a runtime-assembled
+                    // array<string, mixed> (prev_record_hash is set here), which the property-shaped
+                    // arrays of create() and forceFill() do not accept — and the model is guarded against
+                    // mass assignment ($guarded = ['*']), while setAttribute() reads no guard, so filling a
                     // proof row is deliberately something only this curated write path may do.
                     $consent = LegalConsent::resolve();
-                    $consent->forceFill($attributes)->save();
+
+                    foreach ($attributes as $column => $value) {
+                        $consent->setAttribute($column, $value);
+                    }
+
+                    $consent->save();
 
                     // The row is re-read here, and the ID is all that is handed over. Until
                     // this row has a mac of its own it is the one row of its chain nobody

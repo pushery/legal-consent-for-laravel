@@ -49,6 +49,11 @@
             @endif
         </div>
 
+        {{-- A region of its own for the wait, beside the one above. Once the release of a document has run for a second it
+             says that it is still running. The kit says that for every button that carries
+             `loading-target`, and its button has none: it closes its own dialog in the same click. --}}
+        <div role="status" aria-live="polite" class="sr-only"><span wire:loading.delay.longest wire:target="releaseAll">{{ __('legal-consent::ui.working') }}</span></div>
+
         <x-wirekit::alert intent="neutral">{{ __('legal-consent::ui.admin_policy') }}</x-wirekit::alert>
 
         {{-- tableLabel names the always-focusable responsive scroll region (else it falls back to a

@@ -63,6 +63,9 @@
 @php
     $bindTo = ($bind ?? '') !== '' ? $bind : null;
 
+    // The element every link below that opens a new tab names as its description.
+    $tabHint = 'legal-consent-tab-hint-'.bin2hex(random_bytes(4));
+
     // An id the host wants every control here to point at, mixed into the one attribute rather
     // than rendered beside it. Two `aria-describedby` on one element are not two descriptions: the
     // browser keeps the first and drops the rest, so a host that added its own next to this
@@ -74,6 +77,10 @@
     // on submit why nothing happened, and every checkbox there points at one shared line.
     $hostDescribedBy = trim((string) ($describedBy ?? ''));
 @endphp
+{{-- The links below that open a new tab name this element as their description. It stands apart
+     from them, so it is spoken in the page's language while a title keeps the language of its
+     document, and `hidden` keeps it off the screen without a stylesheet. --}}
+<span id="{{ $tabHint }}" hidden>{{ __('legal-consent::ui.opens_in_new_tab') }}</span>
 @foreach ($documents as $document)
     @php
         $field = $document['field'] ?? 'legal_'.$document['key'];
@@ -122,7 +129,7 @@
         //
         // One output has no adjacency to get wrong. Every dynamic part goes through `e()`, which is
         // what `{{ }}` does; the wording itself is escaped exactly once, as before.
-        $anchorFor = static function (array $target, string $text, string $id = ''): string {
+        $anchorFor = static function (array $target, string $text, string $id = '') use ($tabHint): string {
             $locale = (string) ($target['locale'] ?? '');
 
             return '<a'
@@ -135,7 +142,7 @@
                 .($locale === '' ? '' : ' hreflang="'.e($locale).'"')
                 // `noreferrer` as on every other link of this package: a document hosted elsewhere
                 // is not told the address of the registration page it was opened from.
-                .' target="_blank" rel="noopener noreferrer">'.e($text).'</a>';
+                .' aria-describedby="'.e($tabHint).'" target="_blank" rel="noopener noreferrer">'.e($text).'</a>';
         };
 
         if ($cut !== null) {
@@ -289,7 +296,7 @@
                     <a id="{{ $memberLinkId($member) }}" href="{{ $member['url'] }}"
                        @if (($member['locale'] ?? '') !== '') hreflang="{{ $member['locale'] }}" @endif
                        @if ($lang !== null) lang="{{ $lang }}" @endif
-                       target="_blank" rel="noopener noreferrer">
+                       aria-describedby="{{ $tabHint }}" target="_blank" rel="noopener noreferrer">
                         {{ $member['title'] ?? '' }}
                     </a>
                 @endif
@@ -307,7 +314,7 @@
             <a id="{{ $field }}_link" href="{{ $document['url'] }}"
                @if (($document['locale'] ?? '') !== '') hreflang="{{ $document['locale'] }}" @endif
                @if ($lang !== null) lang="{{ $lang }}" @endif
-               target="_blank" rel="noopener noreferrer">
+               aria-describedby="{{ $tabHint }}" target="_blank" rel="noopener noreferrer">
                 {{ $document['title'] }}
             </a>
         @endif

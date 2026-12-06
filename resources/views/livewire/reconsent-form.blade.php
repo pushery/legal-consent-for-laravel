@@ -4,6 +4,11 @@
     submit records the ticked documents. Style freely.
 --}}
 <div class="legal-consent-reconsent">
+    {{-- The links below that open a new tab name this element as their description. It stands apart
+         from them, so it is spoken in the page's language while a title keeps the language of its
+         document, and `hidden` keeps it off the screen without a stylesheet. --}}
+    @php($tabHint = 'legal-consent-tab-hint-'.bin2hex(random_bytes(4)))
+    <span id="{{ $tabHint }}" hidden>{{ __('legal-consent::ui.opens_in_new_tab') }}</span>
     {{-- WCAG 4.1.3 + 2.4.3: on submit the outstanding list can empty and the whole <form> is
          replaced by the "all current" message. That message is inserted with its text (so it is not
          announced) and the focused submit button vanishes. This always-present polite region carries
@@ -11,6 +16,13 @@
          x-effect, not x-init: x-init runs once and does not re-run on a Livewire morph. --}}
     <p role="status" aria-live="polite" tabindex="-1" wire:key="lc-reconsent-status"
         x-effect="$wire.statusNonce > 0 && $el.focus()"><span wire:key="lc-reconsent-status-{{ $statusNonce }}">{{ $status ?? '' }}</span></p>
+
+    {{-- A region of its own for the wait, beside the one above. Once an action has run for a second it
+         says that the action is still running, as the WireKit buttons do: the button reports the wait
+         only through `aria-busy`, which a screen reader does not announce. The region stays in the
+         page, because one inserted together with its text is not announced, and Livewire keeps the
+         line hidden until the second has passed. --}}
+    <div role="status" aria-live="polite" class="legal-consent-busy-status"><span class="legal-consent-busy" wire:loading.delay.longest wire:target="object, terminate, submit">{{ __('legal-consent::ui.working') }}</span></div>
 
     {{-- The deemed-consent changes that have not taken effect yet. The notice's call to action and
          the banner's "Review or object" both lead here, so this is where the objection has to be
@@ -28,7 +40,7 @@
                     @php($lang = \Pushery\LegalConsent\Support\ContentLanguage::differingFrom($item['locale']))
                     <li wire:key="lc-deemed-{{ $item['key'] }}">
                         @if ($item['url'] !== null)
-                            <a href="{{ $item['url'] }}"@if ($lang !== null) hreflang="{{ $lang }}" lang="{{ $lang }}"@endif target="_blank" rel="noopener noreferrer">{{ $item['title'] }}</a>
+                            <a href="{{ $item['url'] }}"@if ($lang !== null) hreflang="{{ $lang }}" lang="{{ $lang }}"@endif aria-describedby="{{ $tabHint }}" target="_blank" rel="noopener noreferrer">{{ $item['title'] }}</a>
                         @else
                             <span @if ($lang !== null) lang="{{ $lang }}"@endif>{{ $item['title'] }}</span>
                         @endif
