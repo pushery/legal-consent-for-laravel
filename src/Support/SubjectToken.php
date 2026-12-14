@@ -36,7 +36,7 @@ final class SubjectToken
 {
     /**
      * The registry: one row per subject and tenant, holding the subject's token. Migration 000037
-     * creates it.
+     * creates it, and migration 000044 gives each row its tenant in `tenant_id`.
      */
     public const string REGISTRY = 'legal_subject_tokens';
 
@@ -80,21 +80,22 @@ final class SubjectToken
         // Settled before the transaction begins, so no read in it comes before the wait at the row.
         $keys = $this->registryKeys($subject);
         $registered = $keys !== null && $this->registered();
+        $carriesTenant = $registered && $this->carriesTenant();
 
         // The callback hands the write's answer back in a list of one, so its own type is array, and the
         // analysis still reads the type of the answer out of the list.
-        [$written] = $connection->transaction(function () use ($connection, $subject, $keys, $registered, $write): array {
+        [$written] = $connection->transaction(function () use ($connection, $subject, $keys, $registered, $carriesTenant, $write): array {
             if ($keys === null || ! $registered) {
                 return [$write($this->forSubject($subject))];
             }
 
-            [$lockKey, $subjectHash] = $keys;
+            [$lockKey, $subjectHash, $tenant] = $keys;
 
             // An upsert, because it takes the row's exclusive lock at once, also where the row is
             // already there. An insert that ignores the duplicate takes a shared lock on MySQL, and
             // two writers upgrading theirs for the read below deadlock.
             $connection->table(self::REGISTRY)->upsert(
-                [['lock_key' => $lockKey, 'subject_hash' => $subjectHash, 'subject_token' => null]],
+                [['lock_key' => $lockKey, 'subject_hash' => $subjectHash, 'subject_token' => null, ...$this->tenantColumn($carriesTenant, $tenant)]],
                 ['lock_key'],
                 ['lock_key'],
             );
@@ -124,6 +125,28 @@ final class SubjectToken
     }
 
     /**
+     * Whether a registry row carries its tenant in `tenant_id`, which it does once migration 000044
+     * has run. Before, the tenant stands only in the hash `lock_key`, and a policy that binds a
+     * transaction to its tenant has no column to read.
+     */
+    private function carriesTenant(): bool
+    {
+        $connection = LegalConsent::resolve()->getConnection();
+
+        return $connection->getSchemaBuilder()->hasColumn(TableLookup::qualified(self::REGISTRY, $connection->getName()), TenantContext::COLUMN);
+    }
+
+    /**
+     * The tenant of a registry row, as the row is written, where the registry has the column.
+     *
+     * @return array{tenant_id?: string}
+     */
+    private function tenantColumn(bool $carriesTenant, string $tenant): array
+    {
+        return $carriesTenant ? [TenantContext::COLUMN => $tenant] : [];
+    }
+
+    /**
      * Takes the subject's rows in the registry for their erasure, in every tenant, so no write for
      * them runs until the erasure has committed.
      *
@@ -137,6 +160,7 @@ final class SubjectToken
     {
         $connection = LegalConsent::resolve()->getConnection();
         $subjectHash = $this->subjectHash($subjectType, $subjectKey);
+        $carriesTenant = $this->carriesTenant();
 
         $held = $connection->table(self::REGISTRY)->where('subject_hash', $subjectHash)->lockForUpdate()->pluck('lock_key')->all();
 
@@ -148,11 +172,12 @@ final class SubjectToken
                 ->pluck(TenantContext::COLUMN);
 
             foreach ($tenants as $tenant) {
-                $lockKey = $this->lockKey(is_scalar($tenant) ? (string) $tenant : '', $subjectType, $subjectKey);
+                $tenantId = is_scalar($tenant) ? (string) $tenant : '';
+                $lockKey = $this->lockKey($tenantId, $subjectType, $subjectKey);
 
                 if (! in_array($lockKey, $held, true)) {
                     $connection->table(self::REGISTRY)->upsert(
-                        [['lock_key' => $lockKey, 'subject_hash' => $subjectHash, 'subject_token' => null]],
+                        [['lock_key' => $lockKey, 'subject_hash' => $subjectHash, 'subject_token' => null, ...$this->tenantColumn($carriesTenant, $tenantId)]],
                         ['lock_key'],
                         ['lock_key'],
                     );
@@ -217,10 +242,11 @@ final class SubjectToken
     }
 
     /**
-     * The two hashes a registry row names the subject by: of the tenant, the subject type and the
-     * subject key, and of the type and key alone. Null for a subject without a key.
+     * The two hashes a registry row names the subject by, of the tenant, the subject type and the
+     * subject key, and of the type and key alone, and the tenant itself. Null for a subject without a
+     * key.
      *
-     * @return array{0: string, 1: string}|null
+     * @return array{0: string, 1: string, 2: string}|null
      */
     private function registryKeys(Model $subject): ?array
     {
@@ -231,8 +257,9 @@ final class SubjectToken
         }
 
         $type = (string) $subject->getMorphClass();
+        $tenant = app(TenantContext::class)->current();
 
-        return [$this->lockKey(app(TenantContext::class)->current(), $type, $id), $this->subjectHash($type, $id)];
+        return [$this->lockKey($tenant, $type, $id), $this->subjectHash($type, $id), $tenant];
     }
 
     private function lockKey(string $tenant, string $subjectType, string $subjectKey): string

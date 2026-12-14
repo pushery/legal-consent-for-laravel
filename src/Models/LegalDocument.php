@@ -113,16 +113,42 @@ class LegalDocument extends Model
      * re-inserted by a lawful rewrite, is still an acceptance of this exact text. Counted through
      * the query builder rather than the relation, because the model's tenant scope would hide the
      * rows of every other tenant and answer zero for a version they also accepted.
+     *
+     * A version loaded without its key, version or locale, through a select of its id alone for
+     * example, reads the three from its own row, so the second link is checked for it as well.
      */
     private function consentsInEvidence(): int
     {
+        [$key, $version, $locale] = $this->evidenceIdentity();
+
         return DB::table('legal_consents')
             ->where('document_id', $this->getKey())
             ->orWhere(fn (QueryBuilder $denormalized): QueryBuilder => $denormalized
-                ->where('document_key', $this->key)
-                ->where('document_version', $this->version)
-                ->where('locale', $this->locale))
+                ->where('document_key', $key)
+                ->where('document_version', $version)
+                ->where('locale', $locale))
             ->count();
+    }
+
+    /**
+     * The key, version and locale the ledger snapshots name this version by: as loaded, or read from
+     * its row where the model was loaded without one of them, since a model held strictly refuses to
+     * read an attribute it was not given.
+     *
+     * @return array{mixed, mixed, mixed} the three values as the row stores them, which the query
+     *                                    compares without reading them
+     */
+    private function evidenceIdentity(): array
+    {
+        $attributes = $this->getAttributes();
+
+        if (array_key_exists('key', $attributes) && array_key_exists('version', $attributes) && array_key_exists('locale', $attributes)) {
+            return [$attributes['key'], $attributes['version'], $attributes['locale']];
+        }
+
+        $row = $this->newQueryWithoutScopes()->whereKey($this->getKey())->toBase()->first(['key', 'version', 'locale']);
+
+        return [$row->key ?? null, $row->version ?? null, $row->locale ?? null];
     }
 
     /**
@@ -131,9 +157,14 @@ class LegalDocument extends Model
      */
     public function noticeMode(): NoticeMode
     {
-        return $this->notice_mode instanceof NoticeMode
-            ? $this->notice_mode
-            : NoticeMode::fromLegacyReconsent((bool) $this->requires_reconsent);
+        // A row loaded without either column, through a narrow select, resolves as a legacy row that
+        // asks for nothing, also where the model is held strictly and refuses to read what it was not given.
+        $attributes = $this->getAttributes();
+        $mode = array_key_exists('notice_mode', $attributes) ? $this->notice_mode : null;
+
+        return $mode instanceof NoticeMode
+            ? $mode
+            : NoticeMode::fromLegacyReconsent(array_key_exists('requires_reconsent', $attributes) && (bool) $this->requires_reconsent);
     }
 
     /**

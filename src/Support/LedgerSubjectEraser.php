@@ -103,8 +103,11 @@ final readonly class LedgerSubjectEraser
         // first read, and the registry rows below are taken before any.
         $tokens = new SubjectToken;
         $registered = $tokens->registered();
+        $tenants = app(TenantContext::class);
 
-        return DB::transaction(function () use ($types, $id, $tokens, $registered): SubjectErasure {
+        // The subject's rows stand in every tenant they were written in, so the work runs in the frame
+        // an application that binds its transactions to one tenant registers for it.
+        return DB::transaction(fn (): SubjectErasure => $tenants->acrossTenants(function () use ($types, $id, $tokens, $registered): SubjectErasure {
             // First: a write for the subject that is under way holds their registry row, so this
             // waits for it to commit, and no write for them starts until this one has committed.
             // The ledgers are read with locking reads below, which see what such a write stored.
@@ -139,7 +142,7 @@ final readonly class LedgerSubjectEraser
                 rechained: $rechained,
                 unverifiedChains: $unverified,
             );
-        }, self::ATTEMPTS);
+        }), self::ATTEMPTS);
     }
 
     /**
@@ -217,9 +220,17 @@ final readonly class LedgerSubjectEraser
         // it runs after the columns are cleared, because those columns are inputs to every hash
         // it computes. Doing it the other way round would link each row to a value that the very
         // next statement invalidates.
+        //
+        // The rows that walk re-links are those of a chain that still verified. A row with no token,
+        // or an empty one, belongs to no chain the walk reaches: it keeps its link, is not counted as
+        // re-linked, and gets no fresh mac below, which would vouch for a link nobody checked.
         $verified = array_values(array_filter(
             $rewritten,
-            static fn (array $row): bool => ! isset($unverified[is_string($row['subject_token'] ?? null) ? $row['subject_token'] : '']),
+            static function (array $row) use ($unverified): bool {
+                $token = $row['subject_token'] ?? null;
+
+                return is_string($token) && $token !== '' && ! isset($unverified[$token]);
+            },
         ));
 
         $rechained = $this->repair->chainedCount($verified);

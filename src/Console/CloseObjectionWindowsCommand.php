@@ -35,15 +35,16 @@ use Symfony\Component\Console\Formatter\OutputFormatter;
 
 /**
  * Closes the objection window of a deemed-consent (Zustimmungsfiktion) change: for every
- * active DeemedConsent version whose objection deadline has passed but which has not yet been
- * closed, append a system-generated `DeemedAccepted` ledger row for every affected subject
+ * DeemedConsent version whose objection deadline has passed but which has not yet been closed, the
+ * active version of its document or an earlier one of the same major, append a system-generated
+ * `DeemedAccepted` ledger row for every affected subject
  * who neither objected nor terminated in time — so silence binds provably (§ 308 Nr. 5 BGB),
  * without ever hard-blocking access. Streams subjects lazily and collects garbage per version, so
  * peak memory does not grow with the size of the audience — mirroring the notice sweep.
  *
  * Idempotent twice over: the per-version `objection_closed_at` watermark stops a re-scan, and the
- * decision refuses a subject who already holds this version (a DeemedAccepted row gives them it),
- * so even a mid-run crash + re-run never double-deems a subject. Two runs that overlap, one that
+ * decision refuses a subject who already holds this version or a later one (a DeemedAccepted row
+ * gives them the active one), so even a mid-run crash + re-run never double-deems a subject. Two runs that overlap, one that
  * outlasts its lock and the next beside it, decide each subject under its lock, so the second one
  * sees the first one's row.
  *

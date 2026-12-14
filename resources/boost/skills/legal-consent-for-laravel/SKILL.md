@@ -6,7 +6,7 @@ description: >
   re-consent gate.
 license: MIT
 metadata:
-  author: pushery
+  author: "PUSHERY"
 ---
 
 # Legal Consent for Laravel
@@ -228,6 +228,8 @@ property of the source and not of the flag.
 **Enforce re-consent.** Add the middleware to the routes that require an accepted contract:
 
 ```php
+use Illuminate\Support\Facades\Route;
+
 Route::middleware(['auth', 'legal.consent'])->group(function (): void {
     // ...
 });
@@ -240,6 +242,8 @@ legal_consent_required` with the outstanding document keys.
 so `hash(page) === ledger.content_hash` is a tautology rather than a chore:
 
 ```php
+use Pushery\LegalConsent\Facades\Consent;
+
 $document = Consent::published('terms', app()->getLocale()); // null when unpublished, never throws
 ```
 
@@ -251,6 +255,8 @@ cache the consent gate reads, with `uiWording`, `acceptanceFingerprint()` and, u
 **Collect acceptance at registration** from what is actually published, instead of a hardcoded list:
 
 ```php
+use Pushery\LegalConsent\Facades\Consent;
+
 foreach (Consent::registrationChecklist(app()->getLocale()) as $item) {
     // $item->field() is the input name — never build it yourself. A document control is
     // `legal_{key}`, but the Art. 8 age attestation is named by its key alone, so a
@@ -262,6 +268,10 @@ foreach (Consent::registrationChecklist(app()->getLocale()) as $item) {
 **Double opt-in?** Two rows, and only the second is a consent:
 
 ```php
+use Pushery\LegalConsent\Enums\ConsentMethod;
+use Pushery\LegalConsent\Facades\Consent;
+use Pushery\LegalConsent\Support\ConsentContext;
+
 $user = request()->user(); // the subject whose consent this is
 $context = ConsentContext::fromRequest(request(), ConsentMethod::DoubleOptIn);
 
@@ -281,6 +291,10 @@ for a request.
 released mid-session cannot be frozen against them:
 
 ```php
+use Pushery\LegalConsent\Enums\ConsentMethod;
+use Pushery\LegalConsent\Facades\Consent;
+use Pushery\LegalConsent\Support\ConsentContext;
+
 $locale = app()->getLocale();
 $shownHash = request()->input('legal_terms_hash'); // the fingerprint the form rendered beside the checkbox
 
@@ -427,6 +441,9 @@ broke, so a sweep that dies anywhere, the repair included, sends no beat.
 package's tables into your test schema.
 
 ```php
+use App\Models\User;
+use Pushery\LegalConsent\Facades\Consent;
+
 $fake = Consent::fake();
 
 $this->post('/register', [...]);

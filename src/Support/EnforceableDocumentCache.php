@@ -49,8 +49,11 @@ final class EnforceableDocumentCache
      *
      * v3 adds `tenant_id` to each row, which {@see PublishedVersion} carries. A v2 row read under
      * the new code would hand every version the shared bucket's '' as its tenant.
+     *
+     * v4 adds `source_version` to each row, which {@see PublishedVersion} carries as well. A v3 row
+     * read under the new code would hand every version no source version.
      */
-    public const string PREFIX = 'legal:enforceable:v3';
+    public const string PREFIX = 'legal:enforceable:v4';
 
     /**
      * The suffix of the second entry per (tenant, locale): the announced versions an active one has
@@ -69,7 +72,7 @@ final class EnforceableDocumentCache
      * @var list<string>
      */
     private const array COLUMNS = [
-        'id', 'key', 'locale', 'type', 'major_version', 'version', 'title', 'ui_wording',
+        'id', 'key', 'locale', 'type', 'major_version', 'version', 'source_version', 'title', 'ui_wording',
         'content_hash', 'requires_explicit_optin', 'requires_reconsent', 'notice_mode',
         'announce_from', 'enforce_from', 'objection_deadline', 'offers_termination', 'is_active',
         'tenant_id',

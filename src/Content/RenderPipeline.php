@@ -207,6 +207,33 @@ final readonly class RenderPipeline
     }
 
     /**
+     * A text rendered and sanitized as {@see self::render()} renders it, for a preview: what its
+     * placeholders cannot fill stays as written and is named, and nothing is hashed, so nothing of it
+     * can be published or proven.
+     *
+     * @throws LegalDocumentTooLarge when the text, filled as far as its values reach, is over the byte limit
+     */
+    public function preview(string $body, ContentFormat $format = ContentFormat::Markdown, Placeholders $placeholders = new Placeholders): RenderedPreview
+    {
+        if (strlen($body) > $this->maxBytes) {
+            throw LegalDocumentTooLarge::forText(strlen($body), $this->maxBytes);
+        }
+
+        $preview = $placeholders->preview($body, $format);
+
+        if (strlen($preview->text) > $this->maxBytes) {
+            throw LegalDocumentTooLarge::forText(strlen($preview->text), $this->maxBytes);
+        }
+
+        return new RenderedPreview(
+            html: $this->sanitizer->sanitize($this->toHtml($preview->text, $format)),
+            unknown: $preview->unknown,
+            missing: $preview->missing,
+            unmatched: $preview->unmatched,
+        );
+    }
+
+    /**
      * The SHA-256 hash over the source text, taken before a single rendering decision touches it.
      *
      * Frozen onto the published row next to the content hash, it is the proof that answers "did

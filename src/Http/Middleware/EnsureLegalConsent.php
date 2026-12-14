@@ -117,8 +117,8 @@ final readonly class EnsureLegalConsent
         //
         // The `!== ''` guard on the name above changes nothing observable, because an empty
         // pattern matches no route name; it stays as the narrowing a static analyzer reads.
-        // `array_values` changes nothing either, since `array_merge` renumbers integer keys
-        // itself. It is kept because the intent, a positional list, is the thing expressed.
+        // `array_values` renumbers a list written with keys: spread into `routeIs()`, a key becomes
+        // a named argument, and a positional name after it, such as a rights route, is refused.
         if (is_array($extraRoutes)) {
             $names = array_merge($names, array_values(array_filter($extraRoutes, is_string(...))));
         }
@@ -238,9 +238,9 @@ final readonly class EnsureLegalConsent
 
         $consentPath = config('legal-consent.routes.consent_path');
 
-        // Widening the first `&&`, or dropping the `!== ''`, would change nothing observable: a string
-        // path passes either way, and an empty or missing one reaches `is('')`, which matches no
-        // request path.
+        // Dropping the `!== ''` would change nothing observable: an empty path reaches `is('')`, which
+        // matches no request path. `is_string()` comes first because a path that is no string, null
+        // where the key is unset, must not reach `ltrim()`, which refuses it under strict types.
         return is_string($consentPath) && $consentPath !== '' && $request->is(ltrim($consentPath, '/'));
     }
 

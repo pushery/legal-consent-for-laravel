@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Pushery\LegalConsent\Events;
 
+use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 use Illuminate\Queue\SerializesModels;
 use Pushery\LegalConsent\Models\LegalConsent;
 
@@ -20,8 +21,12 @@ use Pushery\LegalConsent\Models\LegalConsent;
  * What it is for is sending the confirmation mail. The package does not send it — it owns the
  * ledger, not the mailbox — so this is the seam: listen here, mail a signed link, and call
  * `Consent::confirm()` when it is followed.
+ *
+ * Dispatched once the transaction that wrote the row commits, so a listener never acts on a row
+ * that was rolled back. A row written inside a transaction of the application's own is announced
+ * when that transaction commits.
  */
-final readonly class ConsentConfirmationRequested
+final readonly class ConsentConfirmationRequested implements ShouldDispatchAfterCommit
 {
     use SerializesModels;
 

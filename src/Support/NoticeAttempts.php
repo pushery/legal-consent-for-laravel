@@ -11,6 +11,7 @@ use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Pushery\LegalConsent\Models\LegalDocument;
 
 /**
@@ -23,6 +24,9 @@ use Pushery\LegalConsent\Models\LegalDocument;
  *
  * An installation that has not run migration 000032 yet has no such table, and everything here then
  * does nothing: the sweep behaves as it did before the table existed.
+ *
+ * Each row carries the tenant of its version in `tenant_id` from migration 000044 on, so a policy
+ * that binds a transaction to its tenant reads the row as it reads the ledgers.
  */
 final class NoticeAttempts
 {
@@ -31,6 +35,19 @@ final class NoticeAttempts
     public static function tracked(): bool
     {
         return TableLookup::exists(self::TABLE);
+    }
+
+    /**
+     * The tenant of the version, as a row about it carries it, where the table has the column. An
+     * installation that has not run migration 000044 yet writes its rows without one.
+     *
+     * @return array{tenant_id?: string}
+     */
+    private static function tenantOf(LegalDocument $version): array
+    {
+        return Schema::hasColumn(TableLookup::qualified(self::TABLE), TenantContext::COLUMN)
+            ? [TenantContext::COLUMN => $version->tenant_id ?? '']
+            : [];
     }
 
     /**
@@ -74,6 +91,7 @@ final class NoticeAttempts
 
         $now = CarbonImmutable::now();
         $stale = self::staleBefore();
+        $tenant = self::tenantOf($version);
         $before = $subjects->mapWithKeys(static fn (Model $subject): array => [(string) SubjectKey::pairFor($subject) => null])->all();
 
         foreach ($subjects->groupBy(static fn (Model $subject): string => (string) $subject->getMorphClass()) as $type => $group) {
@@ -110,6 +128,7 @@ final class NoticeAttempts
                 'queued_at' => $now,
                 'failures' => 0,
                 'failed_at' => null,
+                ...$tenant,
             ])->all(),
             ['document_id', 'subject_type', 'subject_id'],
             // An existing row keeps its count of failures and is on its way again.
@@ -140,7 +159,7 @@ final class NoticeAttempts
             // runs in a transaction of its own, a savepoint inside the host's: on PostgreSQL a unique
             // violation aborts the transaction it happens in, and the increment below would fail with it.
             try {
-                DB::transaction(static fn (): bool => DB::table(self::TABLE)->insert([...$key, 'queued_at' => $now, 'failures' => 1, 'failed_at' => $now]));
+                DB::transaction(static fn (): bool => DB::table(self::TABLE)->insert([...$key, 'queued_at' => $now, 'failures' => 1, 'failed_at' => $now, ...self::tenantOf($version)]));
             } catch (UniqueConstraintViolationException) {
                 DB::table(self::TABLE)->where($key)->increment('failures', 1, ['failed_at' => $now]);
             }

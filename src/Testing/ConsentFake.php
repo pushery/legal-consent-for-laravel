@@ -314,6 +314,7 @@ final class ConsentFake implements ConsentManager
                 'type' => DocumentType::ContractTerms->value,
                 'major_version' => 1,
                 'version' => '1.0.0',
+                'source_version' => null,
                 'title' => $key,
                 'ui_wording' => $this->acceptanceWordingFor($key, $locale),
                 // Swapping the halves changes nothing observable: the fingerprint is only ever compared

@@ -139,6 +139,21 @@ final class TranslateLegalDraft implements ShouldQueue
     }
 
     /**
+     * The cache store the marker lives on: the one `legal-consent.cache.state_store` names, or the
+     * default store while that is unset.
+     *
+     * Public because the editor writes and reads the marker too, and both have to use one store. A
+     * marker the editor wrote on one store and the job forgot on another would keep Translate
+     * disabled for an hour after the translation landed.
+     */
+    public static function markerStore(): ?string
+    {
+        $store = config('legal-consent.cache.state_store');
+
+        return is_string($store) && $store !== '' ? $store : null;
+    }
+
+    /**
      * Record that a translation ended badly, for the screen to read once.
      *
      * A reason given here is shown as it is. An unexpected defect passes none: an internal exception
@@ -147,7 +162,7 @@ final class TranslateLegalDraft implements ShouldQueue
      */
     public static function markFailed(string $key, string $locale, string $reason = '', string $tenant = ''): void
     {
-        Cache::put(self::markerFor($key, $locale, $tenant), ['failed' => $reason], now()->addHour());
+        Cache::store(self::markerStore())->put(self::markerFor($key, $locale, $tenant), ['failed' => $reason], now()->addHour());
     }
 
     /**
@@ -158,7 +173,7 @@ final class TranslateLegalDraft implements ShouldQueue
      */
     public static function markRefused(string $key, string $locale, TranslatorNotConfigured|LegalDocumentTooLarge|LegalDocumentUnparsable|TranslationRefused $refusal, string $tenant = ''): void
     {
-        Cache::put(self::markerFor($key, $locale, $tenant), [
+        Cache::store(self::markerStore())->put(self::markerFor($key, $locale, $tenant), [
             'failed' => '',
             'refusal' => DraftRefusal::of($refusal)->value,
             'values' => DraftRefusal::valuesOf($refusal),
@@ -175,13 +190,13 @@ final class TranslateLegalDraft implements ShouldQueue
      */
     public static function takeFailure(string $key, string $locale, string $tenant = ''): ?string
     {
-        $marker = Cache::get(self::markerFor($key, $locale, $tenant));
+        $marker = Cache::store(self::markerStore())->get(self::markerFor($key, $locale, $tenant));
 
         if (! is_array($marker) || ! array_key_exists('failed', $marker)) {
             return null;
         }
 
-        Cache::forget(self::markerFor($key, $locale, $tenant));
+        Cache::store(self::markerStore())->forget(self::markerFor($key, $locale, $tenant));
 
         $recorded = $marker['refusal'] ?? null;
         $refusal = is_string($recorded) ? DraftRefusal::tryFrom($recorded) : null;
@@ -270,7 +285,7 @@ final class TranslateLegalDraft implements ShouldQueue
         // Only now, and not in a `finally`: a failure recorded above is the thing the screen has
         // left to read, and a forget here would wipe it. Anything else that throws leaves the marker
         // alone on purpose — the job is retried or it fails, and `failed()` is what answers then.
-        Cache::forget(self::markerFor($this->key, $this->locale, $tenant));
+        Cache::store(self::markerStore())->forget(self::markerFor($this->key, $this->locale, $tenant));
     }
 
     /**
