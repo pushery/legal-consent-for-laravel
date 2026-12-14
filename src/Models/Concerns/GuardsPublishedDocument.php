@@ -95,12 +95,15 @@ trait GuardsPublishedDocument
             $consents = $document->consentsInEvidence();
 
             if ($consents > 0) {
-                // The three casts are for the declared string parameters and change no value: key,
-                // version and locale are NOT NULL string columns, and this model casts none of them.
+                // The names come as the ledger compares them: as loaded, or from the version's row
+                // where it was loaded by its id alone, since a model held strictly refuses to read an
+                // attribute it was not given.
+                [$key, $version, $locale] = $document->evidenceIdentity();
+
                 throw LegalDocumentInEvidenceException::for(
-                    (string) $document->key,
-                    (string) $document->version,
-                    (string) $document->locale,
+                    is_string($key) ? $key : '',
+                    is_string($version) ? $version : '',
+                    is_string($locale) ? $locale : '',
                     $consents,
                 );
             }

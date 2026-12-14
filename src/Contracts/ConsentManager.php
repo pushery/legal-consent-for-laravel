@@ -114,10 +114,10 @@ interface ConsentManager
      * full row, and `published()` for the agreed text itself: that is the read path, and it returns
      * the frozen bytes rather than a model.
      *
-     * Guaranteed attributes: `id`, `key`, `locale`, `type`, `major_version`, `version`, `title`,
-     * `ui_wording`, `content_hash`, `requires_explicit_optin`, `requires_reconsent`, `notice_mode`,
-     * `announce_from`, `enforce_from`, `objection_deadline`, `offers_termination`, `is_active`,
-     * `tenant_id`.
+     * Guaranteed attributes: `id`, `key`, `locale`, `type`, `major_version`, `version`,
+     * `source_version`, `title`, `ui_wording`, `content_hash`, `requires_explicit_optin`,
+     * `requires_reconsent`, `notice_mode`, `announce_from`, `enforce_from`, `objection_deadline`,
+     * `offers_termination`, `is_active`, `tenant_id`.
      *
      * @return Collection<int, LegalDocument>
      */

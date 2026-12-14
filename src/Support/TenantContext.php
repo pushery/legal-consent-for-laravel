@@ -7,6 +7,7 @@ namespace Pushery\LegalConsent\Support;
 use BackedEnum;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
+use LogicException;
 use Pushery\LegalConsent\Exceptions\TenantIdTooLong;
 use Pushery\LegalConsent\Exceptions\UnresolvableTenant;
 use Stringable;
@@ -40,6 +41,14 @@ use Stringable;
  * be: every migration declares the column literally, so pointing the option anywhere else only
  * produced a "column not found" on the first read. An advertised option that can only break is
  * worse than no option.
+ *
+ * An application that binds each transaction to its tenant in the database, with a row level
+ * security policy on `tenant_id` for example, registers a frame for the one piece of work that
+ * reaches a subject's rows in every tenant, their erasure:
+ *
+ *     app(TenantContext::class)->acrossTenantsUsing(function (Closure $work): mixed {
+ *         // step out of the binding to the request's tenant, run the work, step back in
+ *     });
  */
 final class TenantContext
 {
@@ -51,6 +60,9 @@ final class TenantContext
 
     /** @var (Closure(Model): mixed)|null */
     private ?Closure $subjectResolver = null;
+
+    /** @var (Closure(Closure(): mixed): mixed)|null */
+    private ?Closure $acrossTenantsFrame = null;
 
     public function __construct(
         private readonly bool $enabled = false,
@@ -171,5 +183,71 @@ final class TenantContext
         } finally {
             $this->resolver = $previous;
         }
+    }
+
+    /**
+     * How the application steps out of its own binding to a tenant for work that reaches a subject's
+     * rows in every tenant.
+     *
+     * The erasure of a subject, `ConsentManager::forget()`, reads and writes again every row that
+     * names them, in whichever tenant it stands: an account several tenants share has consents under
+     * each of them, and the rows of a tenant that was deleted stay as proof. An application that
+     * binds each transaction to the tenant of its request in the database, with a row level security
+     * policy on `tenant_id`, hides the rows of every other tenant from that work, and they keep naming
+     * the person without an error. The frame is where the application lifts that binding for exactly
+     * this work and restores it afterwards.
+     *
+     * The frame is handed the work and runs it, once, inside the transaction the package opened on its
+     * connection, and the package goes on with what the work returned. A frame that returns without
+     * running it is refused with a LogicException, since the erasure would not have happened. Where the
+     * work throws, the frame need not restore anything: the transaction around it is rolled back, and
+     * a setting made with `set_config(..., true)` goes back with it.
+     *
+     * Without a frame the work runs as it is.
+     *
+     * @param  Closure(Closure(): mixed): mixed  $frame
+     */
+    public function acrossTenantsUsing(Closure $frame): void
+    {
+        $this->acrossTenantsFrame = $frame;
+    }
+
+    /**
+     * Run $work, which reaches a subject's rows in every tenant, inside the frame registered with
+     * {@see acrossTenantsUsing()}, or as it is where none is registered, and return what it returned.
+     *
+     * An application runs its own reading of a subject's rows in every tenant through here as well, an
+     * export of everything stored about a person for example, so that one frame serves both.
+     *
+     * @template TReturn
+     *
+     * @param  Closure(): TReturn  $work
+     * @return mixed what `$work` returns, whatever its type
+     *
+     * @phpstan-return TReturn
+     *
+     * @throws LogicException when the frame returns without having run the work
+     */
+    public function acrossTenants(Closure $work): mixed
+    {
+        $frame = $this->acrossTenantsFrame;
+
+        if (! $frame instanceof Closure) {
+            return $work();
+        }
+
+        // Every run is kept, and the last one counts: a frame that tries the work again after the
+        // database rolled it back as a deadlock runs it more than once, and only the last run stands.
+        $runs = [];
+
+        $frame(static function () use ($work, &$runs): void {
+            $runs[] = $work();
+        });
+
+        if ($runs === []) {
+            throw new LogicException('The frame registered with TenantContext::acrossTenantsUsing() returned without running the work it was handed.');
+        }
+
+        return $runs[array_key_last($runs)];
     }
 }

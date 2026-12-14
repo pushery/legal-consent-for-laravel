@@ -4,6 +4,38 @@ All notable changes to `pushery/legal-consent-for-laravel` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and
 the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.66.0] - 2026-12-14
+
+### Added
+
+- **`Placeholders` knows blocks, values that are Markdown already, plain text and a preview.** A block `{{# name }} … {{/ name }}` keeps its content where `name` has a value and drops it with everything inside where the name was given without one; a placeholder in a dropped block is neither filled nor refused, and blocks may nest. `withMarkdown()` takes values written as Markdown, a list of return costs for example, which fill a Markdown text as written, line breaks included. `fillText()` fills a title as plain text, every value on one line and unescaped. `preview()` and `RenderPipeline::preview()` fill and render a text whose values are not all there yet, leave what is missing as written, name it, and carry no hash. A block whose name was not given is refused like an unknown placeholder, and so is a block mark without its partner, which `UnresolvedPlaceholders` lists in `unmatched`.
+
+  **Upgrade:** nothing for a text without block marks. A text that holds `{{#` or `{{/` before a name as words of its own is now read as a block, and refused where the mark has no partner.
+- **`TenantContext::acrossTenantsUsing()` registers a frame around the erasure of a subject, for an application that binds each transaction to its tenant in the database.** `Consent::forget()` reaches a subject's rows in every tenant, and a row level security policy on `tenant_id` hid the rows of every other tenant from it, so they went on naming the person without an error. The erasure now runs inside the frame, where the application lifts its binding for this work alone, and `TenantContext::acrossTenants()` runs an application's own reading of a person's rows the same way. A frame that returns without running the work is refused with a `LogicException`. Without a frame the erasure runs as before.
+- **`legal_notice_attempts` and `legal_subject_tokens` carry the tenant in `tenant_id`, so a policy on the tenant covers every table that names a subject.** Migration `0001_01_01_000044_carry_the_tenant_on_every_table_that_names_a_subject` adds the column, and `0001_01_01_000045_name_the_tenant_of_the_rows_already_stored` fills it for the rows already stored: an attempt takes the tenant of its version, a token the tenant of the ledger rows that carry it. The package writes it on every row from then on.
+
+  **Upgrade:** `php artisan migrate` runs the two new migrations. An application that keeps the package's migrations in its own `database/migrations` copies both files from `vendor/pushery/legal-consent-for-laravel/database/migrations`, because publishing the migrations again writes each of them a second time under a new date.
+- **`cache.state_store` names the store the marker of a queued translation lives on.** The editor writes the marker before it queues a translation, and while it stands a second press of Translate queues nothing. The marker lived in the default store, where the `cache:clear` or `optimize:clear` of a deploy took it, and a press after the deploy queued a second translation of the same draft, which a translator that bills per call is paid for. `LEGAL_CONSENT_STATE_STORE` names a store of its own, and unset the marker stays in the default store.
+
+  **Upgrade:** nothing. A published config file gains the key through the merge of the service provider; set it where `translation.queue` is on.
+
+### Fixed
+
+- **A version loaded without its key, version or locale counts its evidence before it is deleted, and resolves its notice mode, where the host holds Eloquent strictly as well.** The guard against deleting a version in evidence read the three columns the ledger snapshots name it by off the model, and `noticeMode()` read `notice_mode` and `requires_reconsent` off it, which `Model::shouldBeStrict()` refuses with a `MissingAttributeException` on a row loaded through a narrower select. The guard now reads the three from the version's own row where they were not loaded, for the count and for the names its refusal gives, which also checks the second link for a version loaded by its id alone, and `noticeMode()` resolves a row loaded without either column as a legacy row.
+- **A published document and a published version carry their source version.** `PublishedDocumentReader` and the cache of enforceable documents selected their columns without `source_version`, so the version as the source counts it came back empty, and an application that runs Eloquent strictly failed on it. The cache key moves to `legal:enforceable:v4`, so no row of the old shape is read, and `outstanding()` names `source_version` among the attributes it guarantees, which the documents of `Consent::fake()` carry as well.
+- **After a migration of the package fails on MySQL or MariaDB, the session gets its own lock wait back.** The three seconds a migration bounds it to went back only when a migration ended, and now they go back as well when the next migration starts or the command ends.
+- **`TableLookup::qualified()` counts a table as `exists()` does.** A view, a sequence or an index under the name of a table no longer gets that table's schema in front: its name comes back unchanged, as for a table no query finds, so a schema lookup or an `ALTER` meant for the table never reaches another relation.
+- **`legal-consent:doctor` names a session time zone that stands no whole number of minutes from the application's in seconds.** A zone set as an interval or a POSIX offset can stand seconds away, and the doctor named one a second ahead `0 hours` and one 90 seconds behind `1 minute`. It says `1 second before` and `90 seconds after`; a shift in whole hours or whole minutes reads as it did.
+- **`legal-consent:close-objection-windows` counts a later version of the same major as held.** The sweep closes the window of a version after a correction of it has been published, and it read a subject who holds the correction as one who holds an older text. A subject who accepted the correction, at registration for instance, counted as owed a notice, so every run failed and the window stayed open. While it stayed open, every run deemed each bound party once more, because a deemed acceptance is recorded against the active version. A subject who holds the version whose window closes, or a later one, is passed over, as the objection banner already passes them over, and a window held open only by such subjects closes on the next run. Deemed acceptances a run wrote twice stay in the ledger, which is append-only.
+- **An erasure counts and signs again only the rows it re-linked.** A row of the subject with no token, or an empty one, which the package never writes, belongs to no chain the re-link walks and keeps its link. `ConsentManager::forget()` counted it in `rechained` all the same and recorded a fresh MAC for it. It is left out of both: `rechained` counts the rows whose link was recomputed, and such a row gets no MAC that would vouch for a link nobody checked.
+- **The ledger events reach their listeners once the row they carry is committed.** `legal-consent:close-objection-windows` writes each deemed acceptance under the subject's lock, inside a transaction, and `ConsentRecorded` reached its listeners there, before the row was committed: a queued listener could look for a row that did not exist for it yet, and a run that rolled back had announced the acceptance all the same. `ConsentRecorded`, `ConsentWithdrawn`, `ConsentObjected`, `ConsentTerminated` and `ConsentConfirmationRequested` implement `ShouldDispatchAfterCommit`, as `LegalDocumentPublished` does. A write outside a transaction is announced at once, as before, and one inside a transaction of the application's own when that transaction commits.
+
+  **Upgrade:** a listener of these events runs once the row it is told about is committed, also where the row was written inside a transaction, so an exception it throws leaves the row in place. It no longer rolls back a deemed acceptance of `legal-consent:close-objection-windows` or a transaction of the application's own.
+
+### Documentation
+
+- **The configuration reference says what `LEGAL_CONSENT_ALLOW_UNSAFE_LINKS` does with a spelling that names neither on nor off.** It said anything unparseable leaves the switch off, while such a spelling stops the boot with an error that names the variable. The page now says so, and names `(true)` and `(false)`, which switch it, and `empty`, `(empty)`, `null` and `(null)`, which leave it off like a missing line.
+
 ## [0.65.0] - 2026-12-06
 
 ### Added
@@ -3523,12 +3555,7 @@ its recorded row from the same resolution, so the consent section stays dormant 
 
 ### Added
 
-- Translations for the user-facing strings (settings/banner UI, re-consent notifications,
-  validation messages, acceptance wording) in five more locales — Spanish, French, Italian,
-  Dutch, and Portuguese — bringing the shipped set to seven (de, en, es, fr, it, nl, pt).
-  Each locale preserves the contract-vs-notice distinction (a privacy policy is acknowledged,
-  never "consented to") and the pluralised grace-period countdown. The consuming app's
-  document-locale set (`legal-consent.locales`) is unchanged and still defaults to `de`, `en`.
+- Translations for the user-facing strings (settings/banner UI, re-consent notifications, validation messages, acceptance wording) in five more locales — Spanish, French, Italian, Dutch, and Portuguese — bringing the shipped set to seven (de, en, es, fr, it, nl, pt). Each locale preserves the contract-vs-notice distinction (a privacy policy is acknowledged, never "consented to") and the pluralized grace-period countdown. The consuming app's document-locale set (`legal-consent.locales`) is unchanged and still defaults to `de`, `en`.
 
 ## [0.1.1] - 2026-07-11
 
@@ -3572,7 +3599,8 @@ its recorded row from the same resolution, so the consent section stays dormant 
   consumed `fallback_locale`, and locale validation on publish.
 - Publishable config, de/en translations, and optional framework-agnostic Blade UI stubs.
 
-[Unreleased]: https://github.com/pushery/legal-consent-for-laravel/compare/v0.65.0...HEAD
+[Unreleased]: https://github.com/pushery/legal-consent-for-laravel/compare/v0.66.0...HEAD
+[0.66.0]: https://github.com/pushery/legal-consent-for-laravel/compare/v0.65.0...v0.66.0
 [0.65.0]: https://github.com/pushery/legal-consent-for-laravel/compare/v0.64.0...v0.65.0
 [0.64.0]: https://github.com/pushery/legal-consent-for-laravel/compare/v0.63.1...v0.64.0
 [0.63.1]: https://github.com/pushery/legal-consent-for-laravel/compare/v0.63.0...v0.63.1

@@ -8,20 +8,22 @@ use Pushery\LegalConsent\Content\Placeholders;
 use RuntimeException;
 
 /**
- * A legal text uses placeholders that {@see Placeholders} cannot fill: names it was not given, and
- * names whose value is null or blank. A text with an unfilled placeholder is never rendered, because
- * whatever is rendered may be hashed into proof.
+ * A legal text uses placeholders that {@see Placeholders} cannot fill: names it was not given, names
+ * whose value is null or blank, and block marks without their partner. A text with an unfilled
+ * placeholder is never rendered, because whatever is rendered may be hashed into proof.
  */
 final class UnresolvedPlaceholders extends RuntimeException
 {
     /**
      * @param  list<string>  $unknown  the names the text uses that were not given
      * @param  list<string>  $missing  the names that were given without a value
+     * @param  list<string>  $unmatched  the names of block marks without their partner
      */
     public function __construct(
         string $message = '',
         public readonly array $unknown = [],
         public readonly array $missing = [],
+        public readonly array $unmatched = [],
     ) {
         parent::__construct($message);
     }
@@ -29,8 +31,9 @@ final class UnresolvedPlaceholders extends RuntimeException
     /**
      * @param  list<string>  $unknown
      * @param  list<string>  $missing
+     * @param  list<string>  $unmatched
      */
-    public static function for(array $unknown, array $missing): self
+    public static function for(array $unknown, array $missing, array $unmatched = []): self
     {
         $parts = [];
 
@@ -42,6 +45,10 @@ final class UnresolvedPlaceholders extends RuntimeException
             $parts[] = 'without a value: '.implode(', ', $missing);
         }
 
-        return new self('The legal text uses placeholders that cannot be filled ('.implode('; ', $parts).').', $unknown, $missing);
+        if ($unmatched !== []) {
+            $parts[] = 'block marks without their partner: '.implode(', ', $unmatched);
+        }
+
+        return new self('The legal text uses placeholders that cannot be filled ('.implode('; ', $parts).').', $unknown, $missing, $unmatched);
     }
 }

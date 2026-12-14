@@ -102,7 +102,7 @@ final readonly class PublishedDocumentReader
             // `content` is explicitly selected: $hidden only affects serialization, but the column
             // is excluded from the gate's own select for size, so name it here or it is absent.
             ->select([
-                'id', 'key', 'locale', 'type', 'title', 'version', 'major_version',
+                'id', 'key', 'locale', 'type', 'title', 'version', 'major_version', 'source_version',
                 'content', 'content_hash', 'ui_wording', 'requires_reconsent', 'notice_mode',
                 'published_at', 'enforce_from',
                 // Selected so the returned DTO can carry it. Reads are already confined to the

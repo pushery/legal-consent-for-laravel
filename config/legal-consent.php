@@ -245,6 +245,12 @@ return [
     */
     'cache' => [
         'store' => env('LEGAL_CONSENT_CACHE_STORE'),
+        // Where the marker of a queued translation lives, null for the default store. The marker
+        // keeps the editor from queueing a second translation of the same draft for up to an hour,
+        // so name a store of its own that keeps its entries and that a `cache:clear` of the default
+        // store does not reach: not the table, the Redis database or the directory the default
+        // store uses.
+        'state_store' => env('LEGAL_CONSENT_STATE_STORE'),
         // In seconds. `0` caches nothing, so every read renders the source again; a negative
         // number keeps the shipped value.
         'ttl' => filter_var(

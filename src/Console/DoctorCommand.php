@@ -640,13 +640,19 @@ final class DoctorCommand extends Command
         return $findings;
     }
 
-    /** A shift in seconds as words: whole hours where it is whole hours, minutes otherwise, before or after. */
+    /**
+     * A shift in seconds as words, before or after: in hours where it is whole hours, in minutes where it is whole
+     * minutes, and in seconds otherwise, which a session zone set as an interval or a POSIX offset can come to.
+     */
     private function describeShift(int $seconds): string
     {
-        $minutes = intdiv(abs($seconds), 60);
-        $amount = $minutes % 60 === 0
-            ? (intdiv($minutes, 60) === 1 ? '1 hour' : intdiv($minutes, 60).' hours')
-            : ($minutes === 1 ? '1 minute' : $minutes.' minutes');
+        $absolute = abs($seconds);
+        $minutes = intdiv($absolute, 60);
+        $amount = match (true) {
+            $absolute % 60 !== 0 => $absolute === 1 ? '1 second' : $absolute.' seconds',
+            $minutes % 60 === 0 => intdiv($minutes, 60) === 1 ? '1 hour' : intdiv($minutes, 60).' hours',
+            default => $minutes === 1 ? '1 minute' : $minutes.' minutes',
+        };
 
         return $amount.($seconds > 0 ? ' before' : ' after');
     }

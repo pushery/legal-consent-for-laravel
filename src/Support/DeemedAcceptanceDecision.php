@@ -53,27 +53,31 @@ final class DeemedAcceptanceDecision
         // holding nothing, which is exactly who the fiction is for, so silence binds.
         //
         // This has to answer before the version comparison below, and at the current version the
-        // two disagree: `document_version !== $version->version` is false there, so without this
-        // return a withdrawal recorded against the current text would read as "already settled".
-        // A withdrawal is not an answer to a change that came after it.
+        // two disagree: that version is not older than this one, so without this return a
+        // withdrawal recorded against the current text would read as "already settled". A
+        // withdrawal is not an answer to a change that came after it.
         if (! $latest->action->isAccepting()) {
             return true;
         }
 
-        // An accepting action, so the only question left is which version it accepted. Matching
-        // this one means an express acceptance landed after the sweep took its ledger snapshot —
-        // the snapshot deliberately freezes the paged set, so this live read is the only thing
-        // that can see it, and without the comparison a real, actively-given consent would be
-        // recorded a second time as "bound by silence".
+        // An accepting action, so the only question left is which version it accepted. This one
+        // means an express acceptance landed after the sweep took its ledger snapshot — the
+        // snapshot deliberately freezes the paged set, so this live read is the only thing that
+        // can see it, and without the comparison a real, actively-given consent would be recorded
+        // a second time as "bound by silence".
         //
         // Compare the version, not the major. A deemed-consent change is lawful only for a minor,
         // peripheral change (BGH XI ZR 26/20), and the publisher enforces that by refusing the mode
         // on a major bump of a contract — so under a major comparison the subject's major always
         // equaled the version's and silence bound nobody, which is the same assumption that made
-        // the notice sweep select nobody. Only the active version is ever swept and the publisher
-        // refuses a downgrade, so a subject cannot hold anything newer: "not this version" is
-        // exactly "older than this version" here.
-        return $latest->document_version !== $version->version;
+        // the notice sweep select nobody.
+        //
+        // Compared by order rather than for equality, as the banner compares it. The sweep also
+        // closes the window of an earlier version of the active major, and a later version of that
+        // major carries the change it announced. A subject who accepted the later version holds the
+        // change already, and so does one this sweep deemed, because a deemed acceptance is
+        // recorded against the active version.
+        return version_compare($latest->document_version, $version->version, '<');
     }
 
     /**

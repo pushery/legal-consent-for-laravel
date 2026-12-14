@@ -4,6 +4,25 @@ This guide documents the changes you need to make when upgrading between
 breaking versions of `pushery/legal-consent-for-laravel`. Because the package is
 still `0.x`, a **minor** bump may contain breaking changes (SemVer `0.y.z`).
 
+## 0.65.0 → 0.66.0
+
+**Run `php artisan migrate`.** Migration 000044 gives `legal_notice_attempts` and `legal_subject_tokens`
+the column `tenant_id`, and migration 000045 fills it for the rows already stored: an attempt takes the
+tenant of its version, a token the tenant of the ledger rows that carry it.
+
+Beyond that, nothing is required of you, unless a text of yours writes `{{#` or `{{/` before a name or a
+listener of the ledger events relies on rolling back what it is told about.
+
+**A text that holds `{{#` or `{{/` before a name as words of its own is now read as a block.**
+`Placeholders` refuses such a mark where it has no partner. A text without block marks fills as before.
+
+**A listener of the ledger events runs once the row it is told about is committed.** An exception it
+throws leaves the row in place, also where the row was written inside a transaction, so it no longer
+rolls back a deemed acceptance of `legal-consent:close-objection-windows`.
+
+The cache of enforceable documents moves to the key `legal:enforceable:v4`. The entries under the old
+key are no longer read and expire on their own.
+
 ## 0.64.0 → 0.65.0
 
 **Run `php artisan migrate`.** Migration 000043 gives an installation updated from an early release the index names and the default of `legal_documents.source_driver` that a fresh installation has, and leaves a fresh installation as it is. If you keep the package's migrations in your application, copy the file from `vendor/pushery/legal-consent-for-laravel/database/migrations`: publishing them again writes each migration a second time under a new date.

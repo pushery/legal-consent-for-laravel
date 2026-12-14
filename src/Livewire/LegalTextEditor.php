@@ -519,7 +519,7 @@ final class LegalTextEditor extends Component
 
             $tenant = app(TenantContext::class)->current();
 
-            Cache::put(TranslateLegalDraft::markerFor($this->key, $this->locale, $tenant), true, now()->addHour());
+            Cache::store(TranslateLegalDraft::markerStore())->put(TranslateLegalDraft::markerFor($this->key, $this->locale, $tenant), true, now()->addHour());
 
             // The guard travels with the identifier: a worker has nobody signed in, and the job signs
             // this user in again for the translator call, on the guard the identifier came from. The
@@ -603,7 +603,7 @@ final class LegalTextEditor extends Component
     private function translating(): bool
     {
         return $this->queuesTranslation()
-            && Cache::get(TranslateLegalDraft::markerFor($this->key, $this->locale, app(TenantContext::class)->current())) === true;
+            && Cache::store(TranslateLegalDraft::markerStore())->get(TranslateLegalDraft::markerFor($this->key, $this->locale, app(TenantContext::class)->current())) === true;
     }
 
     /**
