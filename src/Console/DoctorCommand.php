@@ -523,9 +523,9 @@ final class DoctorCommand extends Command
             return [
                 'legal-consent.ui.variant is not one of '.implode(', ', $known).'.',
                 [
-                    '  It is being treated as `auto`. A typo must not quietly decide which view set',
-                    '  you serve — least of all by meaning `plain`, which is the state this key exists',
-                    '  to make visible.',
+                    '  It is being treated as `auto`. A typo must not decide which view set you serve',
+                    '  without anyone noticing — least of all by meaning `plain`, which is the state this',
+                    '  key exists to make visible.',
                 ],
             ];
         }

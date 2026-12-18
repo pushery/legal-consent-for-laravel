@@ -10,7 +10,7 @@ use Pushery\LegalConsent\Exceptions\TranslatorNotConfigured;
 /**
  * The default binding: no translator. Fails loud rather than pretending.
  *
- * A null-object that quietly returned the source text would be the worst possible default here —
+ * A null-object that returned the source text would be the worst possible default here —
  * it would file the untranslated original as a translation, a human would review it against a
  * source it matches word for word, and the app would end up with a German contract published under
  * an English locale. Refusing is the only honest thing an absent translator can do.

@@ -12,7 +12,7 @@ namespace Pushery\LegalConsent\Content;
 final readonly class PlaceholderPreview
 {
     /**
-     * @param  list<string>  $unknown  the names the text uses that were not given
+     * @param  list<string>  $unknown  the names the text uses that were not given, and what double braces that hold no name hold
      * @param  list<string>  $missing  the names that were given without a value
      * @param  list<string>  $unmatched  the names of block marks without their partner
      */

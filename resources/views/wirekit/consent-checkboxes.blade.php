@@ -219,7 +219,7 @@
                 {{-- Opt-in accept-time guard, identical to the plain stub: the render-time
                      fingerprint travels with the form, so a version published between page load
                      and submit is caught (a 409) instead of being frozen unseen. It was missing
-                     here while the plain stub had it, which made the themed variant quietly the
+                     here while the plain stub had it, which made the themed variant the
                      less protected of the two — the opposite of what publishing a theme means. --}}
                 <input type="hidden" name="{{ $document['hashField'] }}" value="{{ $document['contentHash'] }}">
             @endif

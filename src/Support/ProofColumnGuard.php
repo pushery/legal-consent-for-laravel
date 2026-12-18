@@ -123,7 +123,7 @@ final class ProofColumnGuard
 
         if (! in_array($driver, ['pgsql', 'mysql', 'sqlite'], true)) {
             throw new RuntimeException(
-                "legal_documents cannot be protected on the '{$driver}' driver: the proof-column trigger is written for PostgreSQL, MySQL and SQLite. Publishing legal texts without it would leave every frozen row editable, so this stops rather than continuing quietly."
+                "legal_documents cannot be protected on the '{$driver}' driver: the proof-column trigger is written for PostgreSQL, MySQL and SQLite. Publishing legal texts without it would leave every frozen row editable, so this stops instead of going on without the trigger."
             );
         }
 
@@ -211,7 +211,7 @@ final class ProofColumnGuard
     /**
      * A table, trigger or function name carrying the connection's table prefix.
      *
-     * The prefix is a first-class Laravel setting that `Schema::create()` and `DB::table()` apply
+     * The prefix is a Laravel setting that `Schema::create()` and `DB::table()` apply
      * transparently — so hand-written DDL that names a table literally is the one place it goes
      * missing, and it goes missing loudly: on a prefixed connection the CREATE TRIGGER below would
      * name a table the schema does not have, and the migration chain would stop half-applied.

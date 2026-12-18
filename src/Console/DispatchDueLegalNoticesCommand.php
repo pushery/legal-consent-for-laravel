@@ -269,8 +269,8 @@ final class DispatchDueLegalNoticesCommand extends Command implements Isolatable
             $version->forceFill(['notified_at' => CarbonImmutable::now()])->saveQuietly();
 
             // The signal that says how far a legally required communication reached. A sweep that
-            // quietly reaches nobody is the defect this package has already paid for once; a metric
-            // on this event makes it visible without reading a log.
+            // reaches nobody and still ends green is the defect this package has already paid for
+            // once; a metric on this event makes it visible without reading a log.
             event(new NoticeDispatched($version, $notified - $before, $this->provedFor($version)));
 
             gc_collect_cycles();

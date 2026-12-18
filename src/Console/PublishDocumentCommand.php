@@ -736,7 +736,7 @@ final class PublishDocumentCommand extends Command
      * order, same names.
      *
      * That is what makes the preview answerable for the run: `--regime` and `--enforce-at` decide
-     * whether a publish is refused, so a preview that quietly dropped them would report on a
+     * whether a publish is refused, so a preview that dropped them would report on a
      * different command than the one the operator is about to type. The guards themselves stay in
      * the publisher, because each is a legal rule and a second copy of a legal rule is a second
      * answer that drifts from the first the moment one is amended.

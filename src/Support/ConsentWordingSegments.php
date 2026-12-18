@@ -24,7 +24,7 @@ namespace Pushery\LegalConsent\Support;
  *
  * The lookup is case-insensitive for the reason the single-title class gives: only the German rows
  * write the title the way the title reads, and an exact comparison would link a handful and leave
- * the rest quietly unlinked.
+ * the rest unlinked.
  *
  * ## Overlaps are decided, not left to chance
  *

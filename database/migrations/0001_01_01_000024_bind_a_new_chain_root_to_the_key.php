@@ -82,7 +82,7 @@ return new class extends Migration
         }
 
         // Nothing is stamped without a key, and the first version of this got it wrong.
-        // It stamped unconditionally, which quietly required the secret to be configured before
+        // It stamped unconditionally, which required the secret to be configured before
         // `migrate` — otherwise the marker was born holding an unkeyed hash, and the day the
         // operator set the key it could never verify again. A permanent break produced by
         // following the documented order of operations is worse than no marker at all.

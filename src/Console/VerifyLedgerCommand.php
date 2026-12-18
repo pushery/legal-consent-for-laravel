@@ -279,7 +279,7 @@ final class VerifyLedgerCommand extends Command
         // state to report either way. Said on both outcomes for the reason given above: a break
         // list is exactly where the absence of a check gets read as the absence of its findings.
         if (! $macBoundary instanceof LedgerRootBoundary && ! $macRemoved) {
-            $this->warn('The record-mac boundary is NOT stamped, so the newest row of each chain was not checked: that row has no successor whose link covers it, and a replacement of it cannot be detected here. Run the package migrations — 000031 creates the table and stamps the boundary, and every row already in the ledger then counts as history.');
+            $this->warn('The record-mac boundary is NOT stamped, so the newest row of each chain was not checked: that row has no successor whose link covers it, and a replacement of it cannot be detected here. Not migrated yet: run the package migrations, and 000031 creates the table the macs are written to. Already migrated: running them again changes nothing; the first consent recorded after them stamps it, and every row already in the ledger then counts as history.');
         }
 
         if ($keyed && ! $boundary instanceof LedgerRootBoundary && ! $rootRemoved) {
@@ -539,8 +539,8 @@ final class VerifyLedgerCommand extends Command
      *    half, deleting the mac would be as good as forging it — an unwitnessed row is not
      *    checked, so the cheapest attack on a mac store is to delete from it.
      *
-     * Below the boundary a missing mac is history and cannot be anything else: every row already
-     * in the ledger when migration 000031 ran was written before a mac could exist. With no
+     * Below the boundary a missing mac is history and cannot be anything else: the first mac stamps
+     * the boundary, so every row at or below it was written before a mac could exist. With no
      * boundary at all nothing is claimed, the absence check does not run, and {@see handle()} says
      * so out loud rather than letting silence read as a clean result.
      *

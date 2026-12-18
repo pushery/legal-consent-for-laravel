@@ -60,8 +60,8 @@ use Symfony\Component\Console\Formatter\OutputFormatter;
  * for — a `legal_notices` row for that subject and version whose mandatory content actually
  * rendered, and which was delivered by the objection deadline. The warning belongs at the start of
  * the period to object, so a notice delivered after the deadline leaves that period empty and binds
- * nobody. Refusals are counted and reported: doing nothing quietly is the worst outcome here,
- * because it looks exactly like success.
+ * nobody. Refusals are counted and reported: a run that does nothing and reports nothing is the
+ * worst outcome here, because it looks exactly like success.
  *
  * That makes the durable-medium proof a prerequisite of deemed consent rather than an option. With
  * `durable_medium.proof` off no such row is ever written, so the sweep refuses to run at all rather

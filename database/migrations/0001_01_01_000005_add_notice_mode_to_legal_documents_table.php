@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Schema;
 use Pushery\LegalConsent\Support\IndexName;
 
 /**
- * Carry the notice mode of a change as first-class data (see Pushery\LegalConsent\
+ * Carry the notice mode of a change in columns of its own (see Pushery\LegalConsent\
  * Enums\NoticeMode). The old boolean `requires_reconsent` collapsed every legal change
  * into "silent" or "hard-block re-consent"; these columns add the missing info-only and
  * deemed-consent (Zustimmungsfiktion) cases, the per-regime advance-notice period, and

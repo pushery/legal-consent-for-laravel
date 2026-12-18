@@ -4,6 +4,35 @@ All notable changes to `pushery/legal-consent-for-laravel` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and
 the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.67.0] - 2026-12-18
+
+### Added
+
+- **`Placeholders::withBlocks()` names the placeholders a block may open on.** A block on any other name is no block then: its marks stay in the text and are refused, and `UnresolvedPlaceholders` names them in `unknown` by what their braces hold, `# shop.name` and `/ shop.name`. Without the list every name opens a block, as before.
+
+### Changed
+
+- **Two refusals and one note of `legal-consent:doctor` say what they prevent.** On a database driver without the proof-column or the freeze triggers, the migrations refuse with a message that ends "so this stops instead of going on without the trigger" (or "triggers"). The note on an unknown `ui.variant` says that a typo must not decide the view set without anyone noticing. A log alert that matched the old sentence needs the new one.
+- **The WireKit views are chosen from WireKit 2.75.1 on.** A host on WireKit 2.75.0 or older gets the plain views until it updates WireKit, and the suggestion names 2.75.1.
+- **`Placeholders` refuses double braces that hold no name.** `{{ shop name }}` stayed in the text as written and was published with its braces. It is refused now like a name that was not given, and `unknown` names it by what the braces hold, `shop name`.
+
+  **Upgrade:** a text that holds double braces around words of its own, or a placeholder in three braces such as `{{{ shop.name }}}`, is refused until those braces are taken out.
+
+### Fixed
+
+- **`legal-consent:verify-ledger` says what to do in each case when the record-mac boundary is not stamped.** It told every installation to run the package migrations, which change nothing on one that has migrated: the boundary is stamped by the first consent recorded after migration `000031`, not by the migration. The warning now names both cases, as the chain-root warning beside it already did.
+- **A value in an autolink of a Markdown text keeps the link.** `<{{ shop.url }}>` came out as `<https\://acme\.example>`, which CommonMark reads as text, because a backslash stays in an autolink as written. A value that completes an autolink now goes in as it is, as long as it holds no space, no brace, no backslash, no backtick and no `|`.
+
+  **Upgrade:** a text with a placeholder between `<` and `>` renders a link where it rendered the address as text, so its HTML, its `content_hash` and its source hash change once.
+
+### Documentation
+
+- **The Boost skill puts `legal-consent:publish --all --only-missing --editorial` into the deploy script.** Its advice without `--only-missing` would have frozen a later change of a legal text as editorial on the next deploy, and the notice the change owes would never have gone out.
+- **The configuration reference lists `LEGAL_CONSENT_TAMPER_KEY`**, the variable `tamper_evidence_key` reads.
+- **The exit codes of `legal-consent:doctor` name every finding that fails it**: a document without a heading of its own or an acceptance sentence, a `concluded_by` that reaches nobody, a retention period or a confirmation window that gives no cutoff.
+- **The retention page says that the sweep is off until it is switched on**, then runs daily on one server, and that a sweep started by hand is isolated with or without `--isolated`. The page on legal texts names the job `TranslateLegalDraft` that translates a draft on the queue.
+- **The pages state what the package guarantees instead of how it is tested.** The README's quality bar, the WireKit floor on the user interface page and the advice on a queued translation say what holds for an application, and the picture of the release dialog shows the acceptance sentence a shop sets in `lang/vendor/legal-consent/en/wording.php` before its first release from the drafts store, as the page on managing legal texts asks.
+
 ## [0.66.0] - 2026-12-14
 
 ### Added
@@ -3599,7 +3628,8 @@ its recorded row from the same resolution, so the consent section stays dormant 
   consumed `fallback_locale`, and locale validation on publish.
 - Publishable config, de/en translations, and optional framework-agnostic Blade UI stubs.
 
-[Unreleased]: https://github.com/pushery/legal-consent-for-laravel/compare/v0.66.0...HEAD
+[Unreleased]: https://github.com/pushery/legal-consent-for-laravel/compare/v0.67.0...HEAD
+[0.67.0]: https://github.com/pushery/legal-consent-for-laravel/compare/v0.66.0...v0.67.0
 [0.66.0]: https://github.com/pushery/legal-consent-for-laravel/compare/v0.65.0...v0.66.0
 [0.65.0]: https://github.com/pushery/legal-consent-for-laravel/compare/v0.64.0...v0.65.0
 [0.64.0]: https://github.com/pushery/legal-consent-for-laravel/compare/v0.63.1...v0.64.0

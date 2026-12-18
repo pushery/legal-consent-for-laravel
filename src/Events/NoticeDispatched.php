@@ -11,9 +11,9 @@ use Pushery\LegalConsent\Models\LegalDocument;
  * Fired once per version after its sweep finished — with the number the sweep handed to the queue.
  *
  * The counterpart of {@see NoticeDispatching}, and the more useful half in practice: it is the
- * signal that says how far a legally required communication reached. A run that quietly reaches
- * nobody is the defect this package has already paid for once, and a metric on this event is what
- * makes it visible without reading a log.
+ * signal that says how far a legally required communication reached. A run that reaches nobody and
+ * still ends green is the defect this package has already paid for once, and a metric on this event
+ * is what makes it visible without reading a log.
  *
  * The two numbers measure different moments, and the gap between them is the useful part.
  * `$notified` is what this run queued. `$proofed` is how many append-only `legal_notices` rows

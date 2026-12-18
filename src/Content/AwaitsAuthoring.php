@@ -22,7 +22,7 @@ namespace Pushery\LegalConsent\Content;
  * deployment fault. An interface lets that source say so; a string comparison never could.
  *
  * The default is deliberately the strict one. A source that does not declare this is treated as
- * provisioned, so an unmarked custom driver fails loudly rather than skipping quietly — the
- * recoverable direction, because a loud failure is read and a quiet skip is not.
+ * provisioned, so an unmarked custom driver raises the error rather than skipping the document —
+ * the recoverable direction, because an error is read and a skip that reports nothing is not.
  */
 interface AwaitsAuthoring {}

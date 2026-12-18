@@ -98,7 +98,7 @@ final readonly class PublishedDocument
      * Delegates rather than recomputing. The rule it serves is that both sides of the guard run
      * the same code: a consumer rendering its own page and the bundled form must arrive at the
      * same value, and a second copy of `hash('sha256', …)` here would be exactly the drift the
-     * fingerprint exists to prevent (change the separator once and the two quietly disagree).
+     * fingerprint exists to prevent (change the separator once and the two disagree).
      *
      * Recording `contentHash` instead is the mistake this method exists to make unnecessary:
      * that hash covers the sanitized body only, not the `uiWording` the subject actually read.

@@ -11,7 +11,8 @@ use Pushery\LegalConsent\Enums\DocumentType;
  *
  * The point is that a register form stops hardcoding its own list. A hardcoded checkbox survives
  * the document being renamed, unpublished, or published only in another language — and then either
- * blocks registration on a document that does not exist, or quietly omits one that does.
+ * blocks registration on a document that does not exist, or omits one that does and lets the
+ * subject register without accepting it.
  *
  * `required` follows the legal basis and is never a UI choice: a contract or a privacy notice is
  * mandatory, a real consent is voluntary and may never be required (Art. 7(4) Kopplungsverbot).

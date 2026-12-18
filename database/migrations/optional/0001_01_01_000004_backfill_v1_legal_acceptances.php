@@ -88,7 +88,7 @@ return new class extends Migration
                     //
                     // A non-numeric key is now legitimate, and this check used to reject it.
                     // While `subject_id` was an integer column, `ctype_digit()` was the only
-                    // thing standing between a UUID and PHP quietly casting it to 0 — so the
+                    // thing standing between a UUID and PHP casting it to 0 — so the
                     // digit test was the safety. Since 0.18 the column holds a 64-character
                     // string, a UUID or ULID key is an ordinary subject, and keeping that test
                     // would silently drop exactly the installations the widening was for: the

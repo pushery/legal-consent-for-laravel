@@ -114,7 +114,7 @@ final class LegalConsentServiceProvider extends ServiceProvider
      *
      * Adding a key here is therefore a decision about ownership, not about merge convenience.
      *
-     * A registry here is no catalog of CATALOG_SECTIONS. A catalog stands as the host published it,
+     * A registry here is no catalog of CATALOG_SECTIONS. A catalog stays as the host published it,
      * while each entry the host keeps in a registry still takes the fields a later release adds.
      *
      * Public because a second reader needs the same answer: `legal-consent:doctor` reports keys the
@@ -152,14 +152,15 @@ final class LegalConsentServiceProvider extends ServiceProvider
      * consent banner began to stand still through `static`, so the banner no longer updates itself
      * beside the page a reader is reading (WCAG 2.2.2, first shipped in 2.70.0). Raised 2.70.0 -> 2.73.0 when the
      * development constraint moved to `^2.73.0`, 2.73.0 -> 2.74.0 when it moved to `^2.74.0`, 2.74.0 -> 2.74.1
-     * when it moved to `^2.74.1`, and 2.74.1 -> 2.75.0 when it moved to `^2.75.0`: no older release has been
-     * installed to prove the views against since then, and the floor names the oldest one.
+     * when it moved to `^2.74.1`, 2.74.1 -> 2.75.0 when it moved to `^2.75.0`, and 2.75.0 -> 2.75.1 when it
+     * moved to `^2.75.1`: no older release has been installed to prove the views against since then, and the
+     * floor names the oldest one.
      *
      * A consumer below the floor therefore receives the plain views instead of the WireKit variant,
      * which is this constant working rather than failing: the alternative is a Blade tag compiling
      * against a component that is not there, or a dialog that does not close after its action.
      */
-    public const string WIREKIT_MINIMUM = '2.75.0';
+    public const string WIREKIT_MINIMUM = '2.75.1';
 
     /**
      * Whether the bundled migrations are registered automatically. Disable with
@@ -640,7 +641,7 @@ final class LegalConsentServiceProvider extends ServiceProvider
         // The opt-in groups live on their own provider, and moving them there is the fix rather
         // than a tidy-up. `publishes()` merges into `static::$publishes[static::class]` whatever
         // tag it is given, so `vendor:publish --provider="…\LegalConsentServiceProvider"` — an
-        // interactive first-class choice, and the obvious thing to type — published the three
+        // interactive choice of its own, and the obvious thing to type — published the three
         // groups the tag design deliberately withholds, one of which drops columns from the host
         // `users` table. Tags are global and keep working exactly as documented.
         $this->app->register(LegalConsentOptInPublishing::class);

@@ -498,7 +498,7 @@ final class ConsentFake implements ConsentManager
         // forceFill, because the model guards everything: the ledger is append-only and mass
         // assignment into it is exactly what that guard is for. An unsaved instance is the honest
         // return value — `exists` stays false, so calling code that persists or reloads it fails
-        // loudly here rather than quietly asserting against a row that was never written.
+        // loudly here rather than asserting against a row that was never written.
         $consent->forceFill([
             'subject_type' => (string) $subject->getMorphClass(),
             'subject_id' => RecordedConsent::keyOf($subject),
