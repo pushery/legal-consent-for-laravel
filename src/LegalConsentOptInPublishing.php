@@ -13,7 +13,7 @@ use Illuminate\Support\ServiceProvider;
  * an oversight anyone could have coded around in place. `ServiceProvider::publishes()` merges every
  * path into `static::$publishes[static::class]` regardless of the tag it was given, and
  * `pathsForProviderOrGroup()` hands back that whole map when a provider is named without a group.
- * `php artisan vendor:publish --provider="…\LegalConsentServiceProvider"` — offered as a first-class
+ * `php artisan vendor:publish --provider="…\LegalConsentServiceProvider"` — offered as a separate
  * interactive choice, and the obvious thing to type — therefore published everything the tag design
  * deliberately withholds.
  *

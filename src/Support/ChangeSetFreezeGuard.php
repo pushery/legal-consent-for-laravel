@@ -124,7 +124,7 @@ final class ChangeSetFreezeGuard
 
         if (! in_array($driver, ['pgsql', 'mysql', 'sqlite'], true)) {
             throw new RuntimeException(
-                "a published legal change description cannot be frozen on the '{$driver}' driver: the freeze triggers are written for PostgreSQL, MySQL and SQLite. Recording what a subject was told without them would leave every published row rewritable, so this stops rather than continuing quietly."
+                "a published legal change description cannot be frozen on the '{$driver}' driver: the freeze triggers are written for PostgreSQL, MySQL and SQLite. Recording what a subject was told without them would leave every published row rewritable, so this stops instead of going on without the triggers."
             );
         }
 

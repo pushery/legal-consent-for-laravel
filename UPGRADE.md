@@ -4,6 +4,19 @@ This guide documents the changes you need to make when upgrading between
 breaking versions of `pushery/legal-consent-for-laravel`. Because the package is
 still `0.x`, a **minor** bump may contain breaking changes (SemVer `0.y.z`).
 
+## 0.66.0 → 0.67.0
+
+Nothing is required of you, unless your application runs a WireKit older than 2.75.1 or a deploy
+script of yours runs `legal-consent:publish --all --editorial`.
+
+**Update `pushery/wirekit` to 2.75.1 or newer to keep the WireKit views.** With an older WireKit the
+package serves its plain views.
+
+**Add `--only-missing` where a deploy script runs `legal-consent:publish --all --editorial`.** Without
+it, the next deploy after a text is edited and its version raised publishes that version as
+`editorial`, the one notice mode that tells nobody. With it, the run publishes only what has no
+active version yet and leaves every published version as it is.
+
 ## 0.65.0 → 0.66.0
 
 **Run `php artisan migrate`.** Migration 000044 gives `legal_notice_attempts` and `legal_subject_tokens`
@@ -1863,7 +1876,7 @@ evidentiary weight on, silently absent. It now stops instead:
 ```
 legal_documents cannot be protected on the 'mariadb' driver: the proof-column trigger is
 written for PostgreSQL, MySQL and SQLite. Publishing legal texts without it would leave every
-frozen row editable, so this stops rather than continuing quietly.
+frozen row editable, so this stops instead of going on without the trigger.
 ```
 
 **MariaDB is affected even though the trigger syntax would run there.** Laravel returns the
@@ -2191,8 +2204,8 @@ now, and the package writes through its own curated attribute arrays.
 If you wrote these rows yourself, `create()` and `fill()` throw `MassAssignmentException` after the
 upgrade. Switch those calls to `forceCreate()` / `forceFill()` — the deliberate, auditable door —
 or, better, route them through `Consent::record()` and its named transitions, which fill the proof
-columns and the tamper-chain link for you. The break is loud and immediate; nothing fails quietly
-here.
+columns and the tamper-chain link for you. The break is loud and immediate: each such call throws
+before it writes a row.
 
 ### 2. Registration rules, the displayed checklist and the recorded row resolve identically
 

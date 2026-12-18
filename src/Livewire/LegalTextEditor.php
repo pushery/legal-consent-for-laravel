@@ -255,7 +255,7 @@ final class LegalTextEditor extends Component
         // it and raises: a 500 on an admin screen for a request that is not a thing.
         abort_unless(in_array($documentKey, $this->documentKeys(), true), 404);
 
-        // And the locale, which is the one that fails quietly. releaseDeemed() releases the
+        // And the locale, the one whose failure nothing reports. releaseDeemed() releases the
         // locales from the configuration, never the one this screen is editing: an editor mounted
         // on `fr` with `locales => ['de']` would accept the text, report it reviewed, and then
         // publish `de` while telling the operator that »terms« was released.

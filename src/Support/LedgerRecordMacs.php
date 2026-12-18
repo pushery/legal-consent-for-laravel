@@ -259,9 +259,10 @@ final readonly class LedgerRecordMacs
     /**
      * Where macs begin: above this id a chain tail with no mac was not written by this package.
      *
-     * Null when the marker is absent — an installation that has not run migration 000031. Reading
-     * that as "boundary zero" would demand a mac from every chain in a database the feature never
-     * reached, which is the shape of guard that gets switched off rather than read.
+     * Null when the marker is absent: an installation that has not run migration 000031, or one that
+     * has and has recorded no consent since, because {@see self::record()} stamps the marker with the
+     * first mac. Reading that as "boundary zero" would demand a mac from every chain in a database the
+     * feature never reached, which is the shape of guard that gets switched off rather than read.
      */
     public function boundary(): ?LedgerRootBoundary
     {

@@ -87,8 +87,8 @@ final class ReopenVersionOnNoticeFailure
         }
 
         // `notified_at` is one of the columns that stay writable after publish — the content, the
-        // version and the proof rows are untouched. Quietly, because a watermark is not a change
-        // to the document itself.
+        // version and the proof rows are untouched. `saveQuietly()` fires no model event, because a
+        // watermark is not a change to the document itself.
         $version->forceFill(['notified_at' => null])->saveQuietly();
     }
 }

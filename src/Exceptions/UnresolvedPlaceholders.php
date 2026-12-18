@@ -8,14 +8,15 @@ use Pushery\LegalConsent\Content\Placeholders;
 use RuntimeException;
 
 /**
- * A legal text uses placeholders that {@see Placeholders} cannot fill: names it was not given, names
- * whose value is null or blank, and block marks without their partner. A text with an unfilled
- * placeholder is never rendered, because whatever is rendered may be hashed into proof.
+ * A legal text uses placeholders that {@see Placeholders} cannot fill: names it was not given, double
+ * braces that hold no name, names whose value is null or blank, and block marks without their
+ * partner. A text with an unfilled placeholder is never rendered, because whatever is rendered may be
+ * hashed into proof.
  */
 final class UnresolvedPlaceholders extends RuntimeException
 {
     /**
-     * @param  list<string>  $unknown  the names the text uses that were not given
+     * @param  list<string>  $unknown  the names the text uses that were not given, and what double braces that hold no name hold
      * @param  list<string>  $missing  the names that were given without a value
      * @param  list<string>  $unmatched  the names of block marks without their partner
      */

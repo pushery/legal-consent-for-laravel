@@ -98,8 +98,8 @@ final readonly class NoticeMailConfig
      * queued sweep, and a class-string that is missing or is not a change notification would
      * otherwise take down the whole run with a TypeError somewhere downstream — after some
      * subjects were already notified and their proof rows written. A wrong setting falls back
-     * loudly in the config sense (the shipped class is used, and nothing pretends otherwise) and
-     * quietly in the operational one, which is the correct way round for an append-only ledger.
+     * loudly in the config sense (the shipped class is used, and nothing pretends otherwise), and
+     * the run goes on, which is the correct way round for an append-only ledger.
      *
      * The bar is {@see ChangeNotification}, not "any notification": that is where the document
      * constructor, the shared envelope and the proof-safe `->markdown()` live, so a class outside

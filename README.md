@@ -78,9 +78,8 @@ real MySQL, not just SQLite.
 
 ## Quality bar
 
-Every change is held to Laravel Pint, Larastan at level 10, Rector, and a test suite at 100% line
-and type coverage, plus a real-browser end-to-end suite and cross-engine tests against a real
-PostgreSQL and MySQL 8.4, the engines it runs on in production, before it is released.
+Every release is checked with Laravel Pint, Larastan at level 10 and Rector, and tested in a real
+browser and against PostgreSQL and MySQL 8.4, the engines it runs on in production.
 
 The suite is not part of the published package: the tests and their PHPUnit configuration stay in
 the development repository, so `composer test` has nothing to run from an installed copy. See

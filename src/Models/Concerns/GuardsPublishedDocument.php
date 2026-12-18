@@ -22,7 +22,7 @@ trait GuardsPublishedDocument
 {
     public static function bootGuardsPublishedDocument(): void
     {
-        // Keep the legacy boolean `requires_reconsent` and the first-class `notice_mode`
+        // Keep the legacy boolean `requires_reconsent` and the column `notice_mode`
         // consistent on every insert, whichever the caller sets. `notice_mode` is the source of
         // truth; a caller that still sets only the boolean (pre-v0.3.0 code) gets the mapped mode,
         // and a caller that sets only the mode gets the derived boolean — so a notice-mode query
