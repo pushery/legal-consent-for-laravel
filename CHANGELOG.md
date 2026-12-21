@@ -4,6 +4,30 @@ All notable changes to `pushery/legal-consent-for-laravel` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and
 the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.68.0] - 2026-12-21
+
+### Added
+
+- **The JSON API declares the JSON it takes and answers for a Frontline API gateway.** Each of its routes carries the declaration under the `frontline` key of its action, which `pushery/frontline-api-for-laravel` reads: the four routes that write take and answer `application/json`, and `GET /legal/status` answers `application/json`. Without it, a gateway in front of the API host takes only `application/vnd.api+json` on a route with a body and answers a JSON body with 415. An application without that package never reads the key, and one with it overrides a field under `frontline-api.routes`, by the name of the route. The page on recording consent shows the middleware and the settings for the gateway's host.
+
+### Fixed
+
+- **Two lines quote their value with the quotation marks of their language.** The English reason a publish is refused for a document without a title quoted its key as `':key'`, and the heading of the Dutch release dialog quoted the document as `„:document”`. They read `“:key”` and `‘:document’` now, like every other line of the two languages that quotes a value.
+- **French and Italian write every apostrophe as `’`.** Some of their lines wrote `l'`, `d'` or `n'` with the straight apostrophe and the others with `’`, at times both in one dialog. The acceptance sentences in `wording.php` and the headings in `titles.php` were among the straight ones.
+
+  **Upgrade:** the next version of a French or Italian document that takes its acceptance sentence or its heading from the package records them with `’`, and `legal-consent:publish` names the changed sentence when it publishes that version. A version published before keeps what it was published with, and no content hash changes. An application that wants to keep the straight form sets the sentence in `lang/vendor/legal-consent/fr/wording.php` or `lang/vendor/legal-consent/it/wording.php`, and a test of its own that compares a French or Italian line of the package needs the new character.
+- **A title is linked inside its acceptance sentence whichever apostrophe the two write.** A source titled `Condizioni d'uso` is found in the Italian sentence *Accetto le condizioni d’uso.*, and a French title in its sentence the same way, so the link sits in the sentence instead of beside it, and the sentence keeps its own characters.
+
+### Removed
+
+- **The publish tag `legal-consent-migrations` is gone, and the migrations run from the package.** The umbrella tag `legal-consent` publishes the configuration, the views, the translations and the dialog script. `php artisan vendor:publish --tag=legal-consent-migrations` reports that there is nothing to publish and writes no file. An application that runs the migrations from the package notices nothing. One that keeps the tables in migrations of its own calls `LegalConsentServiceProvider::ignoreMigrations()` and copies the files from `vendor/pushery/legal-consent-for-laravel/database/migrations` under their own names, as the installation page describes. The opt-in tags `legal-consent-users-cache` and `legal-consent-backfill` stay as they are.
+
+  **Upgrade:** copies published with the tag carry the names of the package's files and stay as they are. A migration a later release adds is copied from `vendor/pushery/legal-consent-for-laravel/database/migrations` into `database/migrations` under its own name, followed by `php artisan migrate`. A deploy script that publishes the tag can drop the call.
+
+### Documentation
+
+- **The pages say where the WireKit floor is named instead of repeating it.** The installation, user interface, legal texts and configuration pages, the Boost skill and the comment of the WireKit banner point to `suggest` in the package's `composer.json`, and `legal-consent:doctor` names the floor when the installed WireKit is older.
+
 ## [0.67.0] - 2026-12-18
 
 ### Added
@@ -3628,7 +3652,8 @@ its recorded row from the same resolution, so the consent section stays dormant 
   consumed `fallback_locale`, and locale validation on publish.
 - Publishable config, de/en translations, and optional framework-agnostic Blade UI stubs.
 
-[Unreleased]: https://github.com/pushery/legal-consent-for-laravel/compare/v0.67.0...HEAD
+[Unreleased]: https://github.com/pushery/legal-consent-for-laravel/compare/v0.68.0...HEAD
+[0.68.0]: https://github.com/pushery/legal-consent-for-laravel/compare/v0.67.0...v0.68.0
 [0.67.0]: https://github.com/pushery/legal-consent-for-laravel/compare/v0.66.0...v0.67.0
 [0.66.0]: https://github.com/pushery/legal-consent-for-laravel/compare/v0.65.0...v0.66.0
 [0.65.0]: https://github.com/pushery/legal-consent-for-laravel/compare/v0.64.0...v0.65.0

@@ -197,7 +197,7 @@ return [
     'admin_status_released_uncounted' => '‘:key’ gepubliceerd in :count taal/talen. De ingestelde tijd was te kort om de betrokken personen te tellen.',
     'admin_status_wording_changed' => 'De acceptatiezin is gewijzigd in :languages, en elke toestemming vanaf nu legt de nieuwe vast.',
     'admin_save_and_release' => 'Opslaan en publiceren',
-    'admin_release_dialog_title' => '„:document” publiceren',
+    'admin_release_dialog_title' => '‘:document’ publiceren',
     'admin_release_dialog_mode' => 'Hoe het wordt gepubliceerd',
     'admin_release_dialog_languages' => 'Talen',
     'admin_release_dialog_left_out' => 'Blijven buiten',

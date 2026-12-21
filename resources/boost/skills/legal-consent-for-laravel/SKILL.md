@@ -43,9 +43,9 @@ php artisan vendor:publish --tag=legal-consent-lang
 php artisan migrate
 ```
 
-There is an umbrella tag, `--tag=legal-consent`, which adds three more to those two: the tag
-`legal-consent-migrations` for the migrations, the tag `legal-consent-views` for the views, and
-`legal-consent-assets` for the script of the document dialog, copied to `public/vendor/legal-consent`.
+There is an umbrella tag, `--tag=legal-consent`, which adds two more to those two: the tag
+`legal-consent-views` for the views, and the tag `legal-consent-assets` for the script of the
+document dialog, copied to `public/vendor/legal-consent`.
 **Do NOT reach for it on an application that has WireKit installed.** It copies the whole view
 tree into `resources/views/vendor/legal-consent/`, whose top level is the plain stubs, and a
 published view is resolved before either of the package's own sets — so the umbrella publish
@@ -54,12 +54,13 @@ silently turns `ui.variant => 'auto'` into plain, unstyled consent screens. Noth
 `php artisan vendor:publish --tag=legal-consent-wirekit --force` to pull the WireKit twins over
 the published copies (`--force` is required; the files exist).
 
-The migrations run from the package with `php artisan migrate`. `legal-consent-migrations` copies
-them into `database/migrations` under their own file names, so `migrate` reads the copy and the
-package's file as one migration and runs it once. To keep them in the application alone, call
+The migrations run from the package with `php artisan migrate`, and no tag publishes them. To keep
+them in the application alone, call
 `\Pushery\LegalConsent\LegalConsentServiceProvider::ignoreMigrations()` in the `register` method of
-one of the application's service providers before publishing them; the package then stops
-registering its own.
+one of the application's service providers and copy the files from
+`vendor/pushery/legal-consent-for-laravel/database/migrations` into `database/migrations` under their
+own names; the package then stops registering its own. A migration a later release adds, which its
+release notes name, is copied the same way.
 
 The document dialog needs its script on the page. Publish it on its own with
 `php artisan vendor:publish --tag=legal-consent-assets` and load it before Alpine:
@@ -112,7 +113,7 @@ Every option in `config/legal-consent.php` is documented inline. The ones that u
   call on a host of its own (`api.<domain>`) sets `routes.api_domain`, or
   `LEGAL_CONSENT_API_DOMAIN`, and the API answers on that host only.
 - `ui.variant` — `auto` by default: the WireKit-native views are served when `pushery/wirekit`
-  ≥ 2.75.1 is installed, the plain ones otherwise. Pin `plain` or `wirekit` to decide it yourself.
+  is installed at the floor `suggest` names in the package's `composer.json` or above, the plain ones otherwise. Pin `plain` or `wirekit` to decide it yourself.
 - `notice_mail` — the change-notice mail. `identity.declarant` names the declaring legal person
   (§ 126b BGB) and is appended to the notice AND to its append-only proof row; leave it null and
   the notice is byte-for-byte what it was. Multi-tenant apps bind `ResolvesNoticeIdentity` instead
@@ -313,13 +314,13 @@ acceptance in an interstitial shown after authentication and before first use, a
 ```
 
 **Drop in the optional UI** (needs `livewire/livewire`. The WireKit-native views are served
-automatically when `pushery/wirekit` ≥ 2.75.1 is installed — `legal-consent.ui.variant` defaults to
+automatically when `pushery/wirekit` is installed at its floor or above — `legal-consent.ui.variant` defaults to
 `auto`; publish `legal-consent-wirekit` only to customize them. The floor is part of the automatic
 choice rather than advice because the views name components that must exist: WireKit's own localized
 screen-reader strings landed in 2.26.0, the busy-state props these stubs use landed in 2.47.0, and
 the release dialog's close on confirm landed in 2.49.0, and the quiet new-tab link and the editor
 that reports only a person's edit landed in 2.56.0; 2.70.0 is the release whose countdown can
-stand still, as both countdowns of the banner do; 2.75.1 is the oldest release they are proven against):
+stand still, as both countdowns of the banner do; the floor itself, named under `suggest` in the package's `composer.json`, is the oldest release they are served on):
 
 ```blade
 <livewire:legal-consent.reconsent-form />

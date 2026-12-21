@@ -15,7 +15,7 @@ return [
     // is envelope: the reason the message arrived, the do-not-reply note, the secondary links.
     'common' => [
         'issuer' => 'Dichiarato da: :declarant',
-        'why' => 'Ricevi questo messaggio perché hai un account con noi e siamo tenuti a informarti di questa modifica. Non è pubblicità e non c\'è nulla da disiscrivere.',
+        'why' => 'Ricevi questo messaggio perché hai un account con noi e siamo tenuti a informarti di questa modifica. Non è pubblicità e non c’è nulla da disiscrivere.',
         'no_reply' => 'Questo indirizzo non accetta risposte. Usa il pulsante qui sopra se vuoi agire.',
         'more' => 'Note legali',
         'privacy' => 'Informativa sulla privacy',
@@ -26,8 +26,8 @@ return [
         'heading' => 'Nuova versione: :title',
         'intro' => 'Abbiamo aggiornato «:title» e ti chiediamo una nuova accettazione.',
         'cta' => 'Consulta e accetta ora',
-        'consequence' => 'Accetta entro il :deadline — altrimenti l\'utilizzo sarà limitato a partire da quella data.',
-        'consequence_undated' => 'Accetta per tempo — altrimenti l\'utilizzo sarà limitato a partire dalla data di entrata in vigore.',
+        'consequence' => 'Accetta entro il :deadline — altrimenti l’utilizzo sarà limitato a partire da quella data.',
+        'consequence_undated' => 'Accetta per tempo — altrimenti l’utilizzo sarà limitato a partire dalla data di entrata in vigore.',
     ],
     'informational' => [
         'contract' => [
@@ -36,7 +36,7 @@ return [
             'intro' => 'Abbiamo aggiornato il nostro contratto. Non è richiesta alcuna azione da parte tua.',
             'cta' => 'Vedi le modifiche',
             'effective' => 'Le modifiche entrano in vigore il :deadline.',
-            'objection' => 'Se non sei d\'accordo con le modifiche, puoi recedere gratuitamente entro il :deadline.',
+            'objection' => 'Se non sei d’accordo con le modifiche, puoi recedere gratuitamente entro il :deadline.',
         ],
         'acknowledgement' => [
             'subject' => 'Informativa sulla privacy aggiornata',

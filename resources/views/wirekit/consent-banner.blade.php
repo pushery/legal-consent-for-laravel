@@ -1,8 +1,8 @@
 {{--
     WireKit-native variant of the change banners. Publish with `--tag=legal-consent-wirekit`.
 
-    Built from real `x-wirekit::*` components. Needs `pushery/wirekit` >= 2.75.1, the floor the
-    provider itself applies (`LegalConsentServiceProvider::WIREKIT_MINIMUM`), and `@wirekitScripts`
+    Built from real `x-wirekit::*` components. Needs `pushery/wirekit` at the floor the provider
+    itself applies (`LegalConsentServiceProvider::WIREKIT_MINIMUM`) or newer, and `@wirekitScripts`
     in the layout for the live countdown.
 
     Three legally distinct banners, never merged into one: an ActiveReconsent countdown (act, or

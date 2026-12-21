@@ -290,7 +290,7 @@ return [
     'publish_refused_gating_mode_keeps_the_major' => 'version :version keeps major version :major in :language, so a re-consent would reach nobody who accepted it; release it as :next',
     'publish_refused_objection_deadline_not_before_effective_date' => 'the objection deadline (:deadline) has to fall before the day the change takes effect (:enforce)',
     'publish_refused_change_class_too_long' => 'the change class has :length characters and can have at most :max',
-    'publish_refused_title_is_the_key' => 'it has no title in :language, so its key \':key\' would stay the heading of the version; add the title to :path',
+    'publish_refused_title_is_the_key' => 'it has no title in :language, so its key “:key” would stay the heading of the version; add the title to :path',
     'draft_refused_no_translator' => 'no machine translation is set up for this application; translate the text by hand, or ask a developer to connect a translator',
     'draft_refused_too_large' => 'the text has :size KB, and a legal text can have at most :limit KB',
     'draft_refused_unparsable' => 'the text could not be read to its end and would have been cut short; markup nested very deeply is the usual cause',

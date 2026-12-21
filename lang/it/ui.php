@@ -28,7 +28,7 @@ return [
     // screen is the shipping state every consumer meets first, and three bare headings read as
     // broken rather than as "nothing yet". `nothing_published` covers all three being empty at
     // once, where one sentence says more than three.
-    'nothing_published' => 'Qui non c\'è ancora nulla: non è stato pubblicato alcun testo legale.',
+    'nothing_published' => 'Qui non c’è ancora nulla: non è stato pubblicato alcun testo legale.',
     'nothing_published_title' => 'Ancora nessun testo legale',
     'nothing_published_description' => 'I tuoi contratti, i documenti letti e i tuoi consensi compariranno qui non appena saranno pubblicati dei testi legali.',
     'contracts_empty' => 'Nessun contratto.',
@@ -123,7 +123,7 @@ return [
     'blocking_not_reviewed' => 'non ancora revisionato da una persona',
     'blocking_stale_translation' => 'il testo di partenza è cambiato dopo la revisione di questa traduzione',
     'blocking_no_change_description' => 'non è stata ancora scritta alcuna descrizione della modifica',
-    'blocking_incomplete_change_description' => 'alla descrizione della modifica manca il titolo o l\'impatto',
+    'blocking_incomplete_change_description' => 'alla descrizione della modifica manca il titolo o l’impatto',
     'blocking_stale_change_description' => 'il testo legale è cambiato dopo la stesura di questa descrizione',
     'blocking_nothing_to_release' => 'invariato dalla sua ultima pubblicazione',
     'admin_machine' => 'Bozza automatica',
@@ -153,8 +153,8 @@ return [
     'admin_preview' => 'Anteprima',
     'granted_confirmation' => 'Consenso concesso. Puoi revocarlo quando vuoi.',
     'withdrawn_confirmation' => 'Consenso revocato. Ha effetto immediato.',
-    'objected_confirmation' => 'Opposizione registrata, con l\'ora in cui l\'hai inviata.',
-    'terminated_confirmation' => 'Recesso registrato, con l\'ora in cui l\'hai inviato.',
+    'objected_confirmation' => 'Opposizione registrata, con l’ora in cui l’hai inviata.',
+    'terminated_confirmation' => 'Recesso registrato, con l’ora in cui l’hai inviato.',
     // The refusal a subject can actually reach — a stale page, a hand-built post or a custom
     // stub asking to withdraw something that was never a consent. It states the position
     // without the document key or the internal type: those are the operator's business, and
@@ -173,7 +173,7 @@ return [
     'admin_status_saved' => 'Salvato. Prima della pubblicazione è necessaria una revisione.',
     'admin_status_not_saved' => 'Non salvato — :reason',
     'admin_status_source_not_translated' => 'La lingua di origine viene redatta, non tradotta.',
-    'admin_status_no_source' => 'Scrivi prima il testo di origine — non c\'è nulla da cui tradurre.',
+    'admin_status_no_source' => 'Scrivi prima il testo di origine — non c’è nulla da cui tradurre.',
     // The status a queued translation reports. It names where the result will appear rather than
     // asking the reader to do anything, because there is nothing for them to do: the page polls
     // while the job runs and stops when it stops.
@@ -190,7 +190,7 @@ return [
     'dialog_loading' => 'Caricamento del testo …',
     'dialog_failed' => 'Non è stato possibile caricare il testo.',
     'admin_status_reviewed' => 'Contrassegnato come revisionato. Questo testo ora è pubblicabile.',
-    'admin_status_no_draft_to_review' => 'Per questa lingua non esiste alcuna bozza, quindi non c\'è nulla da contrassegnare come revisionato.',
+    'admin_status_no_draft_to_review' => 'Per questa lingua non esiste alcuna bozza, quindi non c’è nulla da contrassegnare come revisionato.',
     'admin_status_changed_before_review' => 'Il testo è stato modificato dopo essere stato mostrato qui, quindi non è stato contrassegnato come revisionato. Ricaricalo e rivedi la versione attuale.',
     'admin_status_release_blocked' => '«:key» non è stato pubblicato: :reasons',
     'admin_status_released' => '«:key» pubblicato in :count lingua/e — riguarda :affects persona/e.',
