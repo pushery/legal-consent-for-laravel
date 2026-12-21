@@ -18,6 +18,11 @@ namespace Pushery\LegalConsent\Support;
  * Use` as the title against *"I accept the terms of use."* in the wording. An exact comparison
  * would link a handful and leave the rest silently unlinked.
  *
+ * **It reads the typographic apostrophe as the straight one, for the same reason.** The French and
+ * Italian sentences write `’` (U+2019), and a source can name its title with `'`, as in
+ * `Condizioni d'uso` against *"Accetto le condizioni d’uso."* Both are one character, so the
+ * folding moves no offset, and the runs still come out of the wording as written.
+ *
  * A null return is not an error and must not be treated as one. The title genuinely may not appear
  * in the sentence — `die AGB` against `Allgemeine Geschäftsbedingungen` — and then there is nothing
  * to anchor. The caller falls back to the separate link, because a text that cannot be reached at
@@ -50,7 +55,7 @@ final readonly class ConsentWordingLink
             return null;
         }
 
-        $at = mb_stripos($wording, $title);
+        $at = mb_stripos(self::folded($wording), self::folded($title));
 
         if ($at === false) {
             return null;
@@ -65,5 +70,11 @@ final readonly class ConsentWordingLink
             mb_substr($wording, $at, $length),
             mb_substr($wording, $at + $length),
         );
+    }
+
+    /** The text with every typographic apostrophe, U+2019, read as the straight one. */
+    private static function folded(string $text): string
+    {
+        return str_replace("\u{2019}", "'", $text);
     }
 }

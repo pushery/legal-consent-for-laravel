@@ -4,6 +4,16 @@ This guide documents the changes you need to make when upgrading between
 breaking versions of `pushery/legal-consent-for-laravel`. Because the package is
 still `0.x`, a **minor** bump may contain breaking changes (SemVer `0.y.z`).
 
+## 0.67.0 → 0.68.0
+
+Nothing is required of you, unless your application keeps the migrations in its own `database/migrations`, or a test of yours compares a French or Italian line of the package, the English reason a publish is refused for a document without a title, or the heading of the Dutch release dialog.
+
+**Copy a later migration from the package instead of publishing the tag.** The tag `legal-consent-migrations` is gone, and `php artisan vendor:publish --tag=legal-consent-migrations` writes no file. Copies you published with it carry the names of the package's files and stay as they are. A migration a later release adds is copied from `vendor/pushery/legal-consent-for-laravel/database/migrations` into `database/migrations` under its own name, then `php artisan migrate` runs it. A deploy script that publishes the tag can drop the call.
+
+**The French and Italian lines write `’` where some wrote `'`.** The next version of a French or Italian document that takes its acceptance sentence or its heading from the package records them with `’`, and `legal-consent:publish` names the changed sentence when it publishes that version. A version published before keeps what it was published with, and no content hash changes. To keep the straight form, set the sentence in `lang/vendor/legal-consent/fr/wording.php` or `lang/vendor/legal-consent/it/wording.php`.
+
+**A test that compares one of these lines needs the new characters.** That is a French or Italian line of the package that wrote `'`, the English reason a publish is refused for a document without a title, which quotes the key as `“:key”` now, and the heading of the Dutch release dialog, which quotes the document as `‘:document’` now.
+
 ## 0.66.0 → 0.67.0
 
 Nothing is required of you, unless your application runs a WireKit older than 2.75.1 or a deploy
@@ -927,7 +937,7 @@ question. A mount that names a method is unchanged in every respect.
 
 **Nothing is required of you beyond `migrate`.** It adds `(accepted_at, id)` on `legal_consents` and `(sent_at, id)` on `legal_notices`, which is what `legal-consent:prune` filters on. No data changes and no behavior changes; it is named here only because `migrate` will report it, and an unexplained migration is the kind of thing an operator stops for.
 
-Worth knowing if your ledger is large: the run that deletes **nothing** — the normal case for a scheduled sweep — used to be a full scan of the table, and that was the entire cost of the run. Measured on PostgreSQL 18 over 50 000 rows: 1 471 shared buffers and 4.684 ms before, 11 buffers and 0.029 ms after, as an index-only scan.
+For a large ledger: the run that deletes **nothing** — the normal case for a scheduled sweep — used to be a full scan of the table, and that was the entire cost of the run. Measured on PostgreSQL 18 over 50 000 rows: 1 471 shared buffers and 4.684 ms before, 11 buffers and 0.029 ms after, as an index-only scan.
 
 ### `ignoreMigrations()` no longer switches off the three scheduled sweeps
 
@@ -1059,8 +1069,8 @@ to `ConsentFake` are both one-line fixes, and the second one survives the next m
 
 ### `legal-consent:doctor` exits 1 if you have published the config
 
-This is the one change an installation meets **without opting into anything**, so it is worth
-knowing before your pipeline tells you.
+This is the one change an installation meets **without opting into anything**, so read it
+before your pipeline tells you.
 
 `gate.first_use` is a new key inside the existing `gate` block. Laravel merges a published config
 **flat** — `array_merge` over the top-level keys of `legal-consent`, no recursion — so your
@@ -1296,7 +1306,7 @@ rewritten, and **no tamper-evidence proof needs re-chaining**: the canonical pro
 hashed the string cast of every field — so an id that was a `bigint` and comes back as text hashes
 identically. Both engine suites assert exactly that, against rows written before the type moved.
 
-Three things worth knowing before you run it:
+Three things to know before you run it:
 
 - **The migration rewrites two tables.** On a large ledger that is an `ALTER TABLE` of real
   duration; on PostgreSQL and MySQL the affected indexes are rebuilt with it. Plan it like any
@@ -1632,8 +1642,8 @@ Optional, and worth doing. The package claims the durable medium and named nobod
 
 That line is appended to the notice **and therefore to the proof row**, which is the point of
 putting it there rather than in the template. Notices written before you set it are untouched;
-notices written after carry it, so their hashes differ from earlier ones — which is correct, and
-worth knowing before you compare two rows and wonder.
+notices written after carry it, so their hashes differ from earlier ones. That is correct, and
+explains two rows that compare unequal.
 
 **Multi-tenant applications should not use this block.** Bind `ResolvesNoticeIdentity` instead: a
 single global declarant names the wrong legal person in every tenant but one, and a wrong declarant
@@ -2130,7 +2140,7 @@ Such a page never appears in the registration checklist, never writes a ledger r
 access and never sends a notice — and it is the only class that falls back to your
 `default_locale` when a translation is missing.
 
-**One guard is worth knowing about before you edit the registry:** a document whose active version
+**One guard to know about before you edit the registry:** a document whose active version
 is a contract, privacy notice or consent can no longer be republished as `informational`. That
 would silently remove the gate while the recorded acceptances stayed on file, so it is refused.
 Register the page under a new key instead.

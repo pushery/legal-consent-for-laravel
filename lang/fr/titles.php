@@ -12,10 +12,10 @@ declare(strict_types=1);
 // the page renders under its raw key ("imprint"). Rename or remove them freely — they are
 // conventional keys, not reserved ones.
 return [
-    'terms' => 'Conditions d\'utilisation',
+    'terms' => 'Conditions d’utilisation',
     'privacy' => 'Politique de confidentialité',
     'newsletter' => 'Newsletter',
     'imprint' => 'Mentions légales',
     'cookies' => 'Politique relative aux cookies',
-    'accessibility' => 'Déclaration d\'accessibilité',
+    'accessibility' => 'Déclaration d’accessibilité',
 ];

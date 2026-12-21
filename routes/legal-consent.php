@@ -117,10 +117,23 @@ if ($domain !== '') {
     $api->domain($domain);
 }
 
+// Each route declares the JSON it takes and answers for a Frontline API gateway in front of the API
+// host, as plain data under the `frontline` key of its action, which pushery/frontline-api-for-laravel
+// reads and an application without that package never does. Without it the gateway takes only
+// `application/vnd.api+json` on a route with a body and answers a JSON body with 415. The status takes
+// no body and names no request media type. An application overrides a field of a declaration under
+// `frontline-api.routes`, by the route's name.
 $api->group(function (): void {
-    Route::post('consent', [ConsentController::class, 'store'])->name('legal-consent.api.store');
-    Route::post('withdraw', [ConsentController::class, 'withdraw'])->name('legal-consent.api.withdraw');
-    Route::post('object', [ConsentController::class, 'object'])->name('legal-consent.api.object');
-    Route::post('terminate', [ConsentController::class, 'terminate'])->name('legal-consent.api.terminate');
-    Route::get('status', [ConsentController::class, 'status'])->name('legal-consent.api.status');
+    $json = ['application/json'];
+
+    Route::group(['frontline' => [['media_types' => ['request' => $json, 'response' => $json]]]], function (): void {
+        Route::post('consent', [ConsentController::class, 'store'])->name('legal-consent.api.store');
+        Route::post('withdraw', [ConsentController::class, 'withdraw'])->name('legal-consent.api.withdraw');
+        Route::post('object', [ConsentController::class, 'object'])->name('legal-consent.api.object');
+        Route::post('terminate', [ConsentController::class, 'terminate'])->name('legal-consent.api.terminate');
+    });
+
+    Route::group(['frontline' => [['media_types' => ['request' => [], 'response' => $json]]]], function (): void {
+        Route::get('status', [ConsentController::class, 'status'])->name('legal-consent.api.status');
+    });
 });

@@ -20,7 +20,7 @@ return [
     // The sentence under each group's heading, where the WireKit views stand the group in a card.
     'contracts_description' => 'Les conditions que tu as acceptées.',
     'acknowledgements_description' => 'Les documents dont tu as pris connaissance. En prendre connaissance ne vaut pas consentement.',
-    'consents_description' => "Tu peux retirer un consentement à tout moment, aussi facilement que tu l'as donné.",
+    'consents_description' => 'Tu peux retirer un consentement à tout moment, aussi facilement que tu l’as donné.',
 
     // Empty states. A group with no entries used to render its heading over nothing, and that is
     // not the rare case it looks like: statusFor() reads the `legal_documents` table, which a
@@ -28,7 +28,7 @@ return [
     // screen is the shipping state every consumer meets first, and three bare headings read as
     // broken rather than as "nothing yet". `nothing_published` covers all three being empty at
     // once, where one sentence says more than three.
-    'nothing_published' => 'Il n\'y a encore rien ici : aucun texte juridique n\'a été publié.',
+    'nothing_published' => 'Il n’y a encore rien ici : aucun texte juridique n’a été publié.',
     'nothing_published_title' => 'Pas encore de textes juridiques',
     'nothing_published_description' => 'Tes contrats, les documents lus et tes consentements apparaîtront ici dès que des textes juridiques seront publiés.',
     'contracts_empty' => 'Aucun contrat.',
@@ -57,12 +57,12 @@ return [
     'banner_label' => 'Informations légales',
     'banner_label_reconsent' => 'Informations légales : consentement requis',
     'banner_label_info' => 'Informations légales : pour information',
-    'banner_label_deemed' => "Informations légales : délai d'opposition",
+    'banner_label_deemed' => 'Informations légales : délai d’opposition',
 
     // The countdown's expired states — a statement about the subject's position, so each
     // is translated, never left to an English fallback on a legal surface.
     'enforced_now' => 'En vigueur maintenant',
-    'objection_closed' => "Délai d'opposition expiré",
+    'objection_closed' => 'Délai d’opposition expiré',
     'submit' => 'Accepter et continuer',
     // Shown beside the submit while the request is in flight; the button itself carries
     // aria-busy, so this is the sighted half of the same state. A screen's status region
@@ -76,21 +76,21 @@ return [
     // The one state a settings screen must not blur: a new major version is waiting, so
     // this is the invitation to do voluntarily what the gate will otherwise compel.
     'action_required' => 'Action requise',
-    'retired' => 'N\'est plus proposé',
+    'retired' => 'N’est plus proposé',
     'consent_given' => 'Donné',
     'consent_not_given' => 'Non donné',
     'held_since' => 'depuis le :date',
     'held_version_since' => 'depuis le :date (v:version)',
 
     // Grace-period remaining time (trans_choice): pluralization + effective-today case.
-    'days_left' => '{0}En vigueur aujourd\'hui|{1}Encore :count jour|[2,*]Encore :count jours',
+    'days_left' => '{0}En vigueur aujourd’hui|{1}Encore :count jour|[2,*]Encore :count jours',
     'updated_note' => 'Mis à jour — aucune action requise.',
     'object_review' => 'Consulter ou t’opposer',
 
     // The withdraw confirmation. Art. 7(3) sentence 3: withdrawal must be as easy as
     // giving consent — so this asks once, states the consequence, and never nags.
     'withdraw_confirm_title' => 'Retirer le consentement ?',
-    'withdraw_confirm_body' => "Ton consentement à « :title » sera retiré. Cela prend effet immédiatement et n'affecte pas la licéité du traitement antérieur.",
+    'withdraw_confirm_body' => 'Ton consentement à « :title » sera retiré. Cela prend effet immédiatement et n’affecte pas la licéité du traitement antérieur.',
     'cancel' => 'Annuler',
     // The deemed-consent changes on the re-consent form, the page the notice and the banner send the
     // subject to, until they take effect. Objecting and terminating each write an irreversible row,
@@ -108,22 +108,22 @@ return [
     // Admin screens (LegalTextManager / LegalTextEditor).
     'admin_heading' => 'Textes juridiques',
     'admin_grid_label' => 'État de chaque texte par langue',
-    'admin_policy' => 'Les textes sont modifiés par langue, relus par une personne, puis publiés dans toutes les langues en même temps. Une traduction automatique ne peut jamais être publiée avant relecture, et la phrase d\'acceptation est un texte fixe : elle n\'est jamais traduite automatiquement.',
+    'admin_policy' => 'Les textes sont modifiés par langue, relus par une personne, puis publiés dans toutes les langues en même temps. Une traduction automatique ne peut jamais être publiée avant relecture, et la phrase d’acceptation est un texte fixe : elle n’est jamais traduite automatiquement.',
     'admin_document' => 'Document',
     'admin_not_written' => 'Non rédigé',
     'admin_not_written_short' => 'Absent',
     'review_state_draft' => 'Brouillon',
-    'review_state_draft_description' => 'Rédigé, mais personne ne s\'en porte encore garant. Un document auquel les personnes consentent n\'est pas publié tant que l\'une de ses langues est encore un brouillon.',
+    'review_state_draft_description' => 'Rédigé, mais personne ne s’en porte encore garant. Un document auquel les personnes consentent n’est pas publié tant que l’une de ses langues est encore un brouillon.',
     'review_state_draft_short' => 'Brouillon',
     'review_state_reviewed' => 'Relu',
-    'review_state_reviewed_description' => 'Une personne a lu cette langue et s\'en porte garante. Elle n\'est en ligne qu\'une fois le document publié.',
+    'review_state_reviewed_description' => 'Une personne a lu cette langue et s’en porte garante. Elle n’est en ligne qu’une fois le document publié.',
     'review_state_reviewed_short' => 'Relu',
     'blocking_not_draft_backed' => 'ce document ne tire pas son texte du magasin de brouillons',
-    'blocking_no_draft' => 'aucun brouillon n\'a encore été écrit',
+    'blocking_no_draft' => 'aucun brouillon n’a encore été écrit',
     'blocking_not_reviewed' => 'pas encore relu par une personne',
     'blocking_stale_translation' => 'le texte source a changé après la relecture de cette traduction',
-    'blocking_no_change_description' => 'aucune description de la modification n\'a encore été écrite',
-    'blocking_incomplete_change_description' => 'la description de la modification n\'a ni titre ni impact',
+    'blocking_no_change_description' => 'aucune description de la modification n’a encore été écrite',
+    'blocking_incomplete_change_description' => 'la description de la modification n’a ni titre ni impact',
     'blocking_stale_change_description' => 'le texte juridique a changé après la rédaction de cette description',
     'blocking_nothing_to_release' => 'inchangé depuis la dernière publication',
     'admin_machine' => 'Brouillon automatique',
@@ -134,7 +134,7 @@ return [
     'admin_unpublished_short' => 'Inédit',
     'admin_release_all' => 'Publier toutes les langues',
     'admin_release_confirm_title' => 'Publier toutes les langues ?',
-    'admin_release_confirm_body' => 'Toutes les langues de ce texte sont publiées ensemble en une version. C\'est irréversible : une modification est une nouvelle version supérieure.',
+    'admin_release_confirm_body' => 'Toutes les langues de ce texte sont publiées ensemble en une version. C’est irréversible : une modification est une nouvelle version supérieure.',
     'admin_release_leaves_out' => '{1} Cette publication laisse de côté :languages. Cette langue garde la version déjà publiée, s’il y en a une, jusqu’à la publication de sa propre traduction.|[2,*] Cette publication laisse de côté :languages. Ces langues gardent la version déjà publiée, s’il y en a une, jusqu’à la publication de leur propre traduction.',
     'admin_release_headings' => 'Titres : :headings',
     'admin_stale' => 'Le texte source a changé après la relecture de cette traduction — relis-la avant de publier.',
@@ -149,12 +149,12 @@ return [
     'admin_discard_confirm_body' => 'Le brouillon pour :locale sera supprimé. Les versions publiées ne sont pas touchées.',
     'admin_status_draft_discarded' => 'Le brouillon a été supprimé.',
     'admin_status_source_not_discarded' => 'Le brouillon source ne peut pas être supprimé : chaque traduction y mesure sa fraîcheur.',
-    'admin_status_no_draft_to_discard' => 'Il n\'existe aucun brouillon pour cette langue.',
+    'admin_status_no_draft_to_discard' => 'Il n’existe aucun brouillon pour cette langue.',
     'admin_preview' => 'Aperçu',
     'granted_confirmation' => 'Consentement donné. Tu peux le retirer à tout moment.',
     'withdrawn_confirmation' => 'Consentement retiré. Il prend effet immédiatement.',
-    'objected_confirmation' => 'Opposition enregistrée, avec l\'heure à laquelle tu l\'as envoyée.',
-    'terminated_confirmation' => 'Résiliation enregistrée, avec l\'heure à laquelle tu l\'as envoyée.',
+    'objected_confirmation' => 'Opposition enregistrée, avec l’heure à laquelle tu l’as envoyée.',
+    'terminated_confirmation' => 'Résiliation enregistrée, avec l’heure à laquelle tu l’as envoyée.',
     // The refusal a subject can actually reach — a stale page, a hand-built post or a custom
     // stub asking to withdraw something that was never a consent. It states the position
     // without the document key or the internal type: those are the operator's business, and
@@ -173,28 +173,28 @@ return [
     'admin_status_saved' => 'Enregistré. Une relecture est nécessaire avant de pouvoir publier ce texte.',
     'admin_status_not_saved' => 'Non enregistré — :reason',
     'admin_status_source_not_translated' => 'La langue source est rédigée, pas traduite.',
-    'admin_status_no_source' => 'Écris d\'abord le texte source — il n\'y a rien à traduire.',
+    'admin_status_no_source' => 'Écris d’abord le texte source — il n’y a rien à traduire.',
     // The status a queued translation reports. It names where the result will appear rather than
     // asking the reader to do anything, because there is nothing for them to do: the page polls
     // while the job runs and stops when it stops.
     'admin_status_translation_queued' => 'La traduction est en cours. Elle apparaîtra ici une fois terminée.',
-    'admin_status_translation_running' => 'Une traduction de ce brouillon est déjà en cours. Le résultat apparaîtra ici une fois qu\'elle sera terminée.',
+    'admin_status_translation_running' => 'Une traduction de ce brouillon est déjà en cours. Le résultat apparaîtra ici une fois qu’elle sera terminée.',
 
     'admin_status_machine_translated' => 'Traduit automatiquement. Une personne doit le relire avant toute publication.',
-    'admin_status_translation_failed' => 'La traduction n\'est pas allée à son terme. Le brouillon est inchangé, tu peux réessayer.',
+    'admin_status_translation_failed' => 'La traduction n’est pas allée à son terme. Le brouillon est inchangé, tu peux réessayer.',
 
     /** The button that closes the document dialog on a consent form. */
     'dialog_close' => 'Fermer',
     /** The link in the document dialog that opens the same text as its own page, in a new tab. */
     'dialog_open_page' => 'Ouvrir en tant que page',
     'dialog_loading' => 'Chargement du texte …',
-    'dialog_failed' => 'Le texte n\'a pas pu être chargé.',
+    'dialog_failed' => 'Le texte n’a pas pu être chargé.',
     'admin_status_reviewed' => 'Marqué comme relu. Ce texte est désormais publiable.',
-    'admin_status_no_draft_to_review' => 'Il n\'existe aucun brouillon pour cette langue, il n\'y a donc rien à marquer comme relu.',
-    'admin_status_changed_before_review' => 'Le texte a été modifié après son affichage ici, il n\'a donc pas été marqué comme relu. Recharge-le et relis la version actuelle.',
-    'admin_status_release_blocked' => '« :key » n\'a pas été publié : :reasons',
+    'admin_status_no_draft_to_review' => 'Il n’existe aucun brouillon pour cette langue, il n’y a donc rien à marquer comme relu.',
+    'admin_status_changed_before_review' => 'Le texte a été modifié après son affichage ici, il n’a donc pas été marqué comme relu. Recharge-le et relis la version actuelle.',
+    'admin_status_release_blocked' => '« :key » n’a pas été publié : :reasons',
     'admin_status_released' => '« :key » publié dans :count langue(s) — concerne :affects personne(s).',
-    'admin_status_released_uncounted' => '« :key » publié dans :count langue(s). Le temps prévu n\'a pas suffi pour compter les personnes concernées.',
+    'admin_status_released_uncounted' => '« :key » publié dans :count langue(s). Le temps prévu n’a pas suffi pour compter les personnes concernées.',
     'admin_status_wording_changed' => 'La phrase d’acceptation a changé en :languages, et chaque consentement donné désormais enregistre la nouvelle.',
     'admin_save_and_release' => 'Enregistrer et publier',
     'admin_release_dialog_title' => 'Publier « :document »',

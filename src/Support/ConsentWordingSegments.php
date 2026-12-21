@@ -24,7 +24,8 @@ namespace Pushery\LegalConsent\Support;
  *
  * The lookup is case-insensitive for the reason the single-title class gives: only the German rows
  * write the title the way the title reads, and an exact comparison would link a handful and leave
- * the rest unlinked.
+ * the rest unlinked. It reads the typographic apostrophe U+2019 as the straight one for the reason
+ * that class gives as well, and the folding moves no offset, because both are one character.
  *
  * ## Overlaps are decided, not left to chance
  *
@@ -63,13 +64,14 @@ final readonly class ConsentWordingSegments
     {
         $found = [];
         $unlinked = [];
+        $folded = self::folded($wording);
 
         foreach ($documents as $document) {
             $title = is_string($document['title'] ?? null) ? $document['title'] : '';
 
             // Offsets are collected against the original sentence, never against a remainder: a
             // remainder shifts every position after it and the second title lands in the wrong run.
-            $at = $title === '' || $wording === '' ? false : mb_stripos($wording, $title);
+            $at = $title === '' || $wording === '' ? false : mb_stripos($folded, self::folded($title));
 
             if ($at === false) {
                 $unlinked[] = $document;
@@ -115,5 +117,11 @@ final readonly class ConsentWordingSegments
         }
 
         return new self($segments, $unlinked);
+    }
+
+    /** The text with every typographic apostrophe, U+2019, read as the straight one. */
+    private static function folded(string $text): string
+    {
+        return str_replace("\u{2019}", "'", $text);
     }
 }

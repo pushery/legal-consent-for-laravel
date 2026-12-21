@@ -150,11 +150,9 @@ final class LegalConsentServiceProvider extends ServiceProvider
      * when it moved to `^2.68.0`: no older release has been installed to prove the views against since
      * then, and the floor names the oldest one. Raised 2.68.0 -> 2.70.0 when the two countdowns of the
      * consent banner began to stand still through `static`, so the banner no longer updates itself
-     * beside the page a reader is reading (WCAG 2.2.2, first shipped in 2.70.0). Raised 2.70.0 -> 2.73.0 when the
-     * development constraint moved to `^2.73.0`, 2.73.0 -> 2.74.0 when it moved to `^2.74.0`, 2.74.0 -> 2.74.1
-     * when it moved to `^2.74.1`, 2.74.1 -> 2.75.0 when it moved to `^2.75.0`, and 2.75.0 -> 2.75.1 when it
-     * moved to `^2.75.1`: no older release has been installed to prove the views against since then, and the
-     * floor names the oldest one.
+     * beside the page a reader is reading (WCAG 2.2.2, first shipped in 2.70.0). Since then it has followed
+     * the lower bound of `pushery/wirekit` in the development constraint: no older release has been installed
+     * to prove the views against, and the floor names the oldest one.
      *
      * A consumer below the floor therefore receives the plain views instead of the WireKit variant,
      * which is this constant working rather than failing: the alternative is a Blade tag compiling
@@ -164,11 +162,11 @@ final class LegalConsentServiceProvider extends ServiceProvider
 
     /**
      * Whether the bundled migrations are registered automatically. Disable with
-     * self::ignoreMigrations() to publish and manage them in the host app instead.
+     * self::ignoreMigrations() to keep the tables in migrations of the host app instead.
      *
-     * It says nothing about whether the tables exist: with the migrations published and run by
-     * the host app, they are present while this flag is false. Anything that needs to know
-     * whether the tables are there asks {@see self::ledgerTablesExist()} instead.
+     * It says nothing about whether the tables exist: with the migrations copied and run by the
+     * host app, they are present while this flag is false. Anything that needs to know whether
+     * the tables are there asks {@see self::ledgerTablesExist()} instead.
      */
     public static bool $runsMigrations = true;
 
@@ -366,7 +364,7 @@ final class LegalConsentServiceProvider extends ServiceProvider
         // fresh install that has not migrated yet skips the sweeps until the tables are there.
         //
         // It asks whether the tables are present, not whether the migrations are registered: with
-        // the migrations published and run by the host app, `ignoreMigrations()` has switched
+        // the migrations copied and run by the host app, `ignoreMigrations()` has switched
         // registration off while the tables exist, and the three sweeps have to run there. They
         // carry the change notices owed under § 308 Nr. 5 lit. b BGB, the closing of every objection
         // window, and retention under Art. 5(1)(e) GDPR.
@@ -609,35 +607,12 @@ final class LegalConsentServiceProvider extends ServiceProvider
             __DIR__.'/../config/legal-consent.php' => $this->app->configPath('legal-consent.php'),
         ], ['legal-consent', 'legal-consent-config']);
 
-        // publishes(), not publishesMigrations().
+        // The migrations have no group: they run from the package, and a published copy would run
+        // beside the file the package registers. A host that keeps the tables in migrations of its
+        // own calls ignoreMigrations() and copies the files from the package. The opt-in migrations
+        // below are the exception, because the package does not load them: a host publishes one to
+        // run it at all.
         //
-        // publishesMigrations() makes vendor:publish rewrite each filename's date prefix to a
-        // fresh timestamp, and neither half of the argument for it holds here:
-        //
-        //  - These files are named 0001_01_01_000001 upwards, which sorts after a fresh Laravel
-        //    application's 0001_01_01_000000_create_users_table, not before it. There is no
-        //    interleaving to fix, and no shipped migration touches an app-owned table anyway.
-        //  - It would break the opt-in pair below. Rewriting only this set, while those keep their
-        //    literal names, moves 0001_01_01_000004_backfill in front of the rewritten
-        //    create_legal_consents_table, so `migrate` would abort on the very table the backfill
-        //    writes into.
-        //
-        // A second reason to leave it alone, independent of the first: the publish command tests
-        // whether a file already exists under its original name and renames only afterwards, so a
-        // re-publish never recognizes the copy it wrote last time and lays down a duplicate of
-        // every migration under a fresh timestamp — and the upgrade guide at
-        // https://github.com/pushery/legal-consent-for-laravel/blob/main/UPGRADE.md tells
-        // consumers to re-publish after an upgrade. The URL is absolute because that file is
-        // export-ignored from the Composer dist: a reader in `vendor/` has no local copy.
-        // File by file, not the directory. `vendor:publish` enumerates a published directory
-        // recursively (VendorPublishCommand::moveManagedFiles walks `listContents('from://', true)`),
-        // so publishing `database/migrations` also copied `database/migrations/optional/` — the two
-        // opt-in migrations the comment above says the umbrella excludes, one of which drops a
-        // column from the host `users` table. They land inert, because the migrator globs
-        // `*_*.php` non-recursively, and then duplicate the moment the consumer publishes
-        // `legal-consent-backfill` deliberately. A flat map publishes exactly what is auto-loaded.
-        $this->publishes($this->autoloadedMigrations(), ['legal-consent', 'legal-consent-migrations']);
-
         // The opt-in groups live on their own provider, and moving them there is the fix rather
         // than a tidy-up. `publishes()` merges into `static::$publishes[static::class]` whatever
         // tag it is given, so `vendor:publish --provider="…\LegalConsentServiceProvider"` — an
@@ -675,26 +650,6 @@ final class LegalConsentServiceProvider extends ServiceProvider
         $this->publishes([
             __DIR__.'/../resources/views/mail' => $this->app->resourcePath('views/vendor/legal-consent/mail'),
         ], 'legal-consent-mail');
-    }
-
-    /**
-     * The migrations this package loads itself, mapped one by one onto the host's migration
-     * directory — the same set `loadMigrationsFrom()` registers, and nothing under `optional/`.
-     *
-     * @return array<string, string>
-     */
-    private function autoloadedMigrations(): array
-    {
-        $map = [];
-
-        // Non-recursive, exactly like Illuminate's Migrator: `glob($path.'/*_*.php')`. What the
-        // migrator runs and what the publish copies are then the same set by construction rather
-        // than by two lists agreeing.
-        foreach (glob(__DIR__.'/../database/migrations/*_*.php') ?: [] as $migration) {
-            $map[$migration] = $this->app->databasePath('migrations/'.basename($migration));
-        }
-
-        return $map;
     }
 
     /**
