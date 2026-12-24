@@ -12,18 +12,16 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\LazyCollection;
+use Pushery\LegalConsent\Console\Concerns\NamesAVersion;
 use Pushery\LegalConsent\Console\Concerns\SkipsWhenTablesAreMissing;
 use Pushery\LegalConsent\Contracts\ConsentManager;
 use Pushery\LegalConsent\Contracts\LegalConsentMonitor;
-use Pushery\LegalConsent\Enums\ConsentAction;
-use Pushery\LegalConsent\Enums\ConsentMethod;
 use Pushery\LegalConsent\Enums\NoticeMode;
 use Pushery\LegalConsent\LegalConsentServiceProvider;
 use Pushery\LegalConsent\Models\LegalDocument;
 use Pushery\LegalConsent\Models\LegalNotice;
 use Pushery\LegalConsent\Models\Scopes\TenantScope;
 use Pushery\LegalConsent\Support\AffectedSubjectResolver;
-use Pushery\LegalConsent\Support\ConsentContext;
 use Pushery\LegalConsent\Support\DeemedAcceptanceDecision;
 use Pushery\LegalConsent\Support\LegalDocumentPublisher;
 use Pushery\LegalConsent\Support\SubjectKey;
@@ -42,11 +40,20 @@ use Symfony\Component\Console\Formatter\OutputFormatter;
  * without ever hard-blocking access. Streams subjects lazily and collects garbage per version, so
  * peak memory does not grow with the size of the audience — mirroring the notice sweep.
  *
+ * Two objection windows of one document can overlap. Each change is agreed to on its own: the row for
+ * the first names the text before the second was announced ({@see DeemedAcceptanceDecision::versionAgreedTo()}),
+ * so the second keeps its window, its banner and its own row. Where the second one's deadline is the
+ * nearer of the two, it waits for the first. A change whose languages have different deadlines waits for the
+ * last of them, because an objection counts in every language. Only the languages published by then count:
+ * one that follows after the silence was booked undoes no agreement. The subjects silence can never bind to
+ * a change, because its notice is missing or came too late, are reported from its own deadline on, also
+ * while it waits.
+ *
  * Idempotent twice over: the per-version `objection_closed_at` watermark stops a re-scan, and the
  * decision refuses a subject who already holds this version or a later one (a DeemedAccepted row
- * gives them the active one), so even a mid-run crash + re-run never double-deems a subject. Two runs that overlap, one that
- * outlasts its lock and the next beside it, decide each subject under its lock, so the second one
- * sees the first one's row.
+ * names this version or a later one that carries it), so even a mid-run crash + re-run never
+ * double-deems a subject. Two runs that overlap, one that outlasts its lock and the next beside it,
+ * decide each subject under its lock, so the second one sees the first one's row.
  *
  * The watermark is stamped only on a version that was fully worked through. A version that could
  * not deem part of its population keeps its window open, so this task stays red until somebody
@@ -71,6 +78,7 @@ use Symfony\Component\Console\Formatter\OutputFormatter;
 #[AsCommand(name: 'legal-consent:close-objection-windows')]
 final class CloseObjectionWindowsCommand extends Command implements Isolatable
 {
+    use NamesAVersion;
     use SkipsWhenTablesAreMissing;
 
     /** Subjects per batch — one notice-proof lookup per chunk instead of one per subject. */
@@ -131,7 +139,10 @@ final class CloseObjectionWindowsCommand extends Command implements Isolatable
             ->whereNotNull('objection_deadline')
             ->where('objection_deadline', '<=', $now)
             ->whereNull('objection_closed_at')
-            ->get();
+            ->get()
+            // Oldest first: where two changes of one document are due in the same run, the agreement to the
+            // later one has to be the newer row, because the newest one is what the subject holds.
+            ->sort(static fn (LegalDocument $one, LegalDocument $other): int => version_compare($one->version, $other->version));
 
         if ($versions->isNotEmpty() && ! config('legal-consent.durable_medium.proof', true)) {
             // Refuse the whole run rather than close windows that can deem nobody. Closing them
@@ -148,34 +159,51 @@ final class CloseObjectionWindowsCommand extends Command implements Isolatable
         $closed = 0;
 
         foreach ($versions as $version) {
+            $open = $decision->stillOpenBefore($version, $now);
+
+            if ($open instanceof LegalDocument) {
+                $this->info(OutputFormatter::escape("{$this->label($version)} waits: {$this->label($open)} can be objected to until {$open->objection_deadline?->toDateTimeString()}. No silence on {$version->version} is booked before then."));
+            }
+
+            $waits = $open instanceof LegalDocument;
+
+            // One text for every subject of this window, read before the first of them.
+            $agreedTo = $decision->versionAgreedTo($version);
             $unprovedHere = 0;
             $lateHere = 0;
 
             $resolver->forVersion($version, $maxConsentId)
                 ->chunk(self::CHUNK)
-                ->each(function (LazyCollection $chunk) use ($version, $consent, $tenant, $decision, $publisher, &$deemed, &$unprovedHere, &$lateHere): void {
+                ->each(function (LazyCollection $chunk) use ($version, $waits, $agreedTo, $consent, $tenant, $decision, $publisher, &$deemed, &$unprovedHere, &$lateHere): void {
                     $subjects = $chunk->collect();
                     // One query per chunk, not one per subject: the answer to "was this subject
                     // sent a valid notice for this version" is the same table for all of them.
                     [$proved, $delivered] = $this->provenSubjects($version, $subjects, $publisher);
 
                     foreach ($subjects as $subject) {
+                        // Nothing is booked while the change waits, so a subject whose notice came in time has
+                        // to be decided later. The others are counted now, because no wait lets silence bind
+                        // them to this version. They need a new one.
+                        if ($waits && isset($proved[$this->subjectKey($subject)])) {
+                            continue;
+                        }
+
                         // Pin the version's tenant around the whole evaluation — the read as much as
                         // the write. A scheduled/console run has no authenticated user, so an
                         // unpinned read would query the shared '' bucket (LegalConsent carries the
                         // TenantScope) and miss the subject's own Objected row — deeming someone who
                         // objected in time to have agreed by silence. An unpinned write would
                         // likewise strand the § 308 proof outside the tenant it belongs to.
-                        $tenant->forTenant($version->tenant_id, function () use ($version, $subject, $consent, $decision, $proved, $delivered, &$deemed, &$unprovedHere, &$lateHere): void {
+                        $tenant->forTenant($version->tenant_id, function () use ($version, $agreedTo, $subject, $consent, $decision, $proved, $delivered, &$deemed, &$unprovedHere, &$lateHere): void {
                             // Under the subject's lock, the same row lock every append takes. Two runs can overlap:
                             // one that outlasts its lock, and the next hourly run beside it. Each reads the latest
                             // action before it decides, and without the lock both would read it before either
                             // wrote, and the subject would be deemed twice. Holding it, the second run reads the
                             // first one's DeemedAccepted and passes the subject over.
-                            new SubjectToken()->whileLocked($subject, function () use ($version, $subject, $consent, $decision, $proved, $delivered, &$deemed, &$unprovedHere, &$lateHere): void {
+                            new SubjectToken()->whileLocked($subject, function () use ($version, $agreedTo, $subject, $consent, $decision, $proved, $delivered, &$deemed, &$unprovedHere, &$lateHere): void {
                                 // Read live (not from the snapshot): only this can see an objection or an
                                 // express acceptance recorded since the sweep started. An objection that
-                                // answered no open change is passed over there, see latestThatCounts().
+                                // answered no change is passed over there, see latestThatCounts().
                                 $latest = $decision->latestThatCounts($subject, $version);
                                 $key = $this->subjectKey($subject);
                                 $noticeProved = isset($proved[$key]);
@@ -198,13 +226,7 @@ final class CloseObjectionWindowsCommand extends Command implements Isolatable
                                     return;
                                 }
 
-                                $consent->record(
-                                    $subject,
-                                    $version->key,
-                                    ConsentAction::DeemedAccepted,
-                                    ConsentContext::forMethod(ConsentMethod::DeemedAcceptance),
-                                    $version->locale,
-                                );
+                                $consent->deemAccepted($subject, $agreedTo);
 
                                 $deemed++;
                             });
@@ -223,7 +245,7 @@ final class CloseObjectionWindowsCommand extends Command implements Isolatable
             // a late notice can still bind anyone — a § 308 Nr. 5 lit. b warning served after the
             // objection deadline cannot found a fiction, and re-announcing is a new version's job.
             // It promises that the scheduled task keeps saying so until somebody acts.
-            if ($unprovedHere === 0 && $lateHere === 0) {
+            if (! $waits && $unprovedHere === 0 && $lateHere === 0) {
                 $version->forceFill(['objection_closed_at' => $now])->saveQuietly();
                 $closed++;
             }

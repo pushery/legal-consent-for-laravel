@@ -111,6 +111,23 @@ enum ConsentAction: string
         return [self::Objected, self::OptInRequested];
     }
 
+    /**
+     * The actions that end a holding: from such a row on the subject holds nothing, until it accepts
+     * the document again.
+     *
+     * Whatever is neither accepting nor neutral, because that is how the fold in {@see ConsentGate}
+     * reads a row. An action added later ends a holding here exactly where it ends one there.
+     *
+     * @return list<self>
+     */
+    public static function ending(): array
+    {
+        return array_values(array_filter(
+            self::cases(),
+            static fn (self $action): bool => ! $action->isAccepting() && ! $action->isNeutral(),
+        ));
+    }
+
     // The strict flag in the two `in_array()` calls below changes nothing while both sides are enum
     // cases, which are singletons and already compare by identity. It stays so that each comparison
     // remains an identity check if either side ever stops being one.

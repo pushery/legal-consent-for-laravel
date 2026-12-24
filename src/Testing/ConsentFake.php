@@ -12,6 +12,7 @@ use Pushery\LegalConsent\Content\PublishedDocument;
 use Pushery\LegalConsent\Content\PublishedVersion;
 use Pushery\LegalConsent\Contracts\ConsentManager;
 use Pushery\LegalConsent\Enums\ConsentAction;
+use Pushery\LegalConsent\Enums\ConsentMethod;
 use Pushery\LegalConsent\Enums\DocumentType;
 use Pushery\LegalConsent\Enums\NoticeMode;
 use Pushery\LegalConsent\Models\LegalConsent;
@@ -261,6 +262,18 @@ final class ConsentFake implements ConsentManager
     public function terminate(Model $subject, string $documentKey, ConsentContext $context, ?string $locale = null): LegalConsent
     {
         return $this->capture($subject, $documentKey, ConsentAction::Terminated, $context, $locale);
+    }
+
+    public function deemAccepted(Model $subject, LegalDocument $version): LegalConsent
+    {
+        $consent = $this->capture($subject, $version->key, ConsentAction::DeemedAccepted, ConsentContext::forMethod(ConsentMethod::DeemedAcceptance), $version->locale);
+
+        // The one verb that is handed its version, so its model names it. The others would have to read
+        // the active one.
+        return $consent->forceFill([
+            'document_version' => $version->version,
+            'document_major_version' => $version->major_version,
+        ]);
     }
 
     public function requestConfirmation(Model $subject, string $documentKey, ConsentContext $context, ?string $locale = null): LegalConsent

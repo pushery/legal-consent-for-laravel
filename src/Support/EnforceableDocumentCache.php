@@ -271,21 +271,35 @@ final class EnforceableDocumentCache
     }
 
     /**
-     * The change this document's text belongs to: the document itself unless it was published
-     * silently, otherwise the latest announced version of its major, or the document itself when
-     * its major announced nothing.
+     * Every announced change the documents of {@see resolvedFor()} contain, document by document and
+     * oldest first: the announced versions of a document's major, the active one among them unless it
+     * was published silently.
      *
-     * A silent version corrects the text of a change without being one, so what the change still
-     * owes its readers, an info-only notice ahead of its date or an objection window still open,
-     * is the announced version's.
+     * Each change keeps the dates it was announced with. A later version of the major takes over the
+     * active row and none of those dates, so an objection window stays open and an info-only notice
+     * stays up until its own date, however many versions follow. A silent version corrects the text of
+     * a change without being one. An active re-consent opens its major, so nothing stands behind it and
+     * the earlier versions are not read for it.
+     *
+     * @return Collection<int, LegalDocument>
      */
-    public function governingVersionOf(LegalDocument $document): LegalDocument
+    public function announcedChangesFor(string $locale): Collection
     {
-        if ($document->noticeMode() !== NoticeMode::SilentEditorial) {
-            return $document;
+        $changes = [];
+
+        foreach ($this->resolvedFor($locale) as $document) {
+            $mode = $document->noticeMode();
+
+            if ($mode !== NoticeMode::ActiveReconsent) {
+                $changes = [...$changes, ...$this->announcedVersionsOfTheMajor($document)];
+            }
+
+            if ($mode !== NoticeMode::SilentEditorial) {
+                $changes[] = $document;
+            }
         }
 
-        return $this->announcedVersionsOfTheMajor($document)->last() ?? $document;
+        return new Collection($changes);
     }
 
     public function flush(string $locale): void

@@ -25,6 +25,7 @@ use Pushery\LegalConsent\Testing\ConsentFake;
  * @method static LegalConsent withdraw(Model $subject, string $documentKey, ConsentContext $context, ?string $locale = null)
  * @method static LegalConsent object(Model $subject, string $documentKey, ConsentContext $context, ?string $locale = null)
  * @method static LegalConsent terminate(Model $subject, string $documentKey, ConsentContext $context, ?string $locale = null)
+ * @method static LegalConsent deemAccepted(Model $subject, LegalDocument $version)
  * @method static LegalConsent requestConfirmation(Model $subject, string $documentKey, ConsentContext $context, ?string $locale = null)
  * @method static LegalConsent confirm(Model $subject, string $documentKey, ConsentContext $context, ?string $locale = null)
  * @method static Collection<int, LegalDocument> outstanding(Model $subject, ?string $locale = null)

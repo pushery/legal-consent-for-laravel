@@ -708,8 +708,7 @@ final class ConsentGate
      * The subject's most recent ledger entry for a document key — the source of truth for
      * whether they currently hold it, since a monotonic max cannot see a later withdrawal
      * (Art. 7(3)). Cross-locale by default (identity-keyed); pass an explicit `$locale` only
-     * where the answer must be per-text — the deemed-consent sweep writes one § 308 proof row
-     * per locale, so it evaluates each locale's objection window on its own locale's actions.
+     * where the answer must be per-text.
      */
     public function latestActionFor(Model $subject, string $documentKey, ?string $locale = null): ?LegalConsent
     {

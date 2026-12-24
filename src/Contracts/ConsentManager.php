@@ -81,6 +81,19 @@ interface ConsentManager
     public function terminate(Model $subject, string $documentKey, ConsentContext $context, ?string $locale = null): LegalConsent;
 
     /**
+     * Record the agreement a subject gave by silence: the objection window of a deemed-consent change
+     * closed, and they neither objected nor terminated (§ 308 Nr. 5 BGB).
+     *
+     * The entry names `$version` and no other. `record()` writes against the active version, which can be
+     * a further change of the same major whose own window is still open, and nobody has agreed to that one
+     * yet.
+     *
+     * `legal-consent:close-objection-windows` calls this once it has checked the deadline, the delivered
+     * notice and every objection. This method checks none of the three.
+     */
+    public function deemAccepted(Model $subject, LegalDocument $version): LegalConsent;
+
+    /**
      * Record the first half of a double opt-in: the subject entered themselves, and nobody has yet
      * shown that whoever did so controls the address.
      *

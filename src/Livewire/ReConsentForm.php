@@ -505,15 +505,20 @@ final class ReConsentForm extends Component
      * `legal-consent:close-objection-windows` then books their agreement.
      *
      * While the window is open the set is the banner's own ({@see ConsentBanner::deemedDocumentsFor()}):
-     * a party holding an older version who has neither objected nor terminated. Once it has closed, the
-     * notice still promises the free termination until the change takes effect, so a change it named
-     * one for stays listed until then with the termination alone
+     * a party holding an older version whose last word on the document does not answer the change. Once it
+     * has closed, the notice still promises the free termination until the change takes effect, so a
+     * change it named one for stays listed until then with the termination alone
      * ({@see ConsentBanner::terminationOnlyDocumentsFor()}). A row leaves once an objection or a
-     * termination is recorded, because either answers the change. The termination is offered exactly
+     * termination is recorded, because either answers the change. An objection of a party that already
+     * agreed to the change does not undo that, so the termination stays. It is offered exactly
      * where the notice names it ({@see FreeTermination}), and a change this mount could not act on is
      * not listed at all: with both endpoints switched off the section is gone.
      *
-     * @return list<array{key: string, title: string, version: string, locale: string, objection_date: ?string, effective_date: ?string, objectable: bool, terminable: bool, url: ?string}>
+     * A document whose text changed again while a window was open has a row per change, each with its
+     * own dates. One objection answers every change of it whose window is open, so the confirmation
+     * says so wherever there is more than one.
+     *
+     * @return list<array{key: string, title: string, version: string, locale: string, objection_date: ?string, effective_date: ?string, objectable: bool, shares_objection: bool, terminable: bool, url: ?string}>
      */
     private function objectionWindowsFor(Model $subject): array
     {
@@ -522,10 +527,12 @@ final class ReConsentForm extends Component
         }
 
         $banner = app(ConsentBanner::class);
+        $open = $banner->deemedDocumentsFor($subject, $this->locale);
+        $windows = array_count_values(array_map(static fn (LegalDocument $document): string => $document->key, $open));
         $rows = [];
 
-        foreach ($banner->deemedDocumentsFor($subject, $this->locale) as $document) {
-            $row = $this->objectionRow($document, windowOpen: true);
+        foreach ($open as $document) {
+            $row = $this->objectionRow($document, windowOpen: true, sharesObjection: ($windows[$document->key] ?? 0) > 1);
 
             if ($row !== null) {
                 $rows[] = $row;
@@ -552,9 +559,11 @@ final class ReConsentForm extends Component
      * The objection date is left out once the window has closed, so the notice's sentence about
      * silence binding by that date is not repeated after it passed.
      *
-     * @return array{key: string, title: string, version: string, locale: string, objection_date: ?string, effective_date: ?string, objectable: bool, terminable: bool, url: ?string}|null
+     * @param  bool  $sharesObjection  whether another change of the same document can be objected to as
+     *                                 well, so that one objection answers both
+     * @return array{key: string, title: string, version: string, locale: string, objection_date: ?string, effective_date: ?string, objectable: bool, shares_objection: bool, terminable: bool, url: ?string}|null
      */
-    private function objectionRow(LegalDocument $document, bool $windowOpen): ?array
+    private function objectionRow(LegalDocument $document, bool $windowOpen, bool $sharesObjection = false): ?array
     {
         $id = $document->getKey();
         $objectable = $windowOpen && $this->allowObjection;
@@ -575,6 +584,7 @@ final class ReConsentForm extends Component
             'objection_date' => $windowOpen ? $document->objection_deadline?->toDateString() : null,
             'effective_date' => $document->enforce_from?->toDateString(),
             'objectable' => $objectable,
+            'shares_objection' => $sharesObjection,
             'terminable' => $terminable,
             'url' => app(DocumentUrlResolver::class)->for($document),
         ];

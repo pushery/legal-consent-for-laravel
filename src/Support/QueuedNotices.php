@@ -18,6 +18,8 @@ use Pushery\LegalConsent\Models\LegalDocument;
  * the sweep would pass those subjects over until the window ends, then count an attempt nobody
  * made, and after `notifications.max_attempts` such stops report a subject nobody ever wrote to as
  * unreachable. {@see putBack()} returns their rows to what they were before the run.
+ *
+ * The replaced rows also say what a subject is owed: {@see mailFailed()}.
  */
 final readonly class QueuedNotices
 {
@@ -29,6 +31,18 @@ final readonly class QueuedNotices
         private CarbonImmutable $at,
         private array $before,
     ) {}
+
+    /**
+     * Whether this subject is owed the mail alone, because an earlier attempt ended with a mail that
+     * did not go out.
+     *
+     * Its other channels had their turn in that attempt. A notice that was lost on its way is not
+     * such a case: nothing came back from it, so nothing says which of its channels ran.
+     */
+    public function mailFailed(Model $subject): bool
+    {
+        return ($this->before[(string) SubjectKey::pairFor($subject)]['failed_at'] ?? null) !== null;
+    }
 
     /**
      * Puts the rows of these subjects back as they stood before the run recorded them.

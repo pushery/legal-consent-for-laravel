@@ -117,7 +117,11 @@ Every option in `config/legal-consent.php` is documented inline. The ones that u
 - `notice_mail` — the change-notice mail. `identity.declarant` names the declaring legal person
   (§ 126b BGB) and is appended to the notice AND to its append-only proof row; leave it null and
   the notice is byte-for-byte what it was. Multi-tenant apps bind `ResolvesNoticeIdentity` instead
-  — one global declarant names the wrong legal person in every tenant but one.
+  — one global declarant names the wrong legal person in every tenant but one. The notices need a
+  mailer that sends: for one that ends on the `log` or `array` transport, directly or inside a
+  `failover` or `roundrobin` mailer, each notice is held back outside the tests and counts as
+  failed. Set `MAIL_MAILER` before the first publish that notifies anyone; `legal-consent:doctor`
+  names such a default mailer.
 - `retention_after_end` + `schedule.prune` — retention is a statement until the sweep is switched on.
   `LEGAL_CONSENT_RETENTION_AFTER_END` sets it without publishing the config, as
   `LEGAL_CONSENT_DOUBLE_OPT_IN_CONFIRM_WITHIN` sets `double_opt_in.confirm_within`.
@@ -161,8 +165,12 @@ effect regardless), `--editorial` (no material change). `--active` needs a new m
 gate compares major versions, so the publisher refuses it on a minor or patch bump of a contract or
 a consent. A document's first publication is not a bump and is unaffected. A later version inside a
 major keeps what the major asked for: an `--editorial` fix after an `--active` major still gates
-everyone who has not accepted it, and a correction of an `--info` or `--deemed` change keeps its
-notices and its objection window running.
+everyone who has not accepted it, and an `--info` or `--deemed` change keeps its notices and its
+objection window running, whether a correction or another announced change follows it. Two
+`--deemed` changes can be open to objection at the same time: one objection answers both, and
+silence is booked for each of them, the earlier one first. Publish a `--deemed` change in every
+language together and with the same deadline: silence is booked in none of them before the last
+deadline of the languages published by then.
 
 **Four commands work on what is already published:**
 
@@ -371,7 +379,9 @@ the gate ignore it.
 a preceding `OptInRequested` row for the same subject and key. The named transitions —
 `accept()`, `withdraw()`, `object()`, `terminate()`, `confirm()` — ask their own half already, so
 prefer them over `record()` unless you genuinely need the untyped write. The ledger is append-only,
-so a row asserting a state the law has no shape for can never be corrected.
+so a row asserting a state the law has no shape for can never be corrected. Never call
+`deemAccepted()` yourself: `legal-consent:close-objection-windows` writes an agreement by silence
+through it, and the method checks neither the deadline nor the delivered notice nor an objection.
 
 **No registration form to put a checkbox on?** Sign-in through an external provider raises
 `Registered` with no form, so there is nothing to validate a tick against. Show an interstitial
@@ -414,15 +424,17 @@ Three task names are the ordinary beat — `legal-consent:prune`, `legal-consent
 
 - `legal-consent:dispatch-notices.deficient` — a version went out without its mandatory notice
   content. § 308 Nr. 5 lit. b makes the silence warning a validity condition, so silence cannot bind
-  against those notices at all: the wording has to be fixed and the notice re-sent.
+  against those notices at all. Fix the `legal-consent::notifications` lines, then run
+  `legal-consent:renotify`: the next sweep sends those subjects the complete notice.
 - `legal-consent:dispatch-notices.held` — a notice still owed because the audience exceeded
   `notifications.max_recipients_per_run`.
 - `legal-consent:dispatch-notices.canceled` — a notice still owed because a `NoticeDispatching`
   listener held it back. It goes out on the first run the listener lets through; `--force` does not
   reach a listener.
 - `legal-consent:dispatch-notices.unreachable` — subjects whose notice failed
-  `notifications.max_attempts` times. It is still owed: correct the address and run
-  `legal-consent:renotify`, or erase the subject.
+  `notifications.max_attempts` times. It is still owed. When the default mailer reaches `log` or
+  `array`, the report names it: point `MAIL_MAILER` at a mailer that sends. Otherwise correct the
+  address, or erase the subject. Then run `legal-consent:renotify`.
 - `legal-consent:dispatch-notices.expired` — a deemed-consent version still owed its notice after
   the objection deadline had passed. Such a notice can found no acceptance, so nothing is sent: the
   subjects it did not reach need a new version with a new objection deadline.

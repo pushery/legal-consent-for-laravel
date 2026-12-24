@@ -11,13 +11,11 @@ use Illuminate\Contracts\Console\Isolatable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Notifications\Notification as BaseNotification;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\LazyCollection;
 use Pushery\LegalConsent\Console\Concerns\SkipsWhenTablesAreMissing;
 use Pushery\LegalConsent\Contracts\LegalConsentMonitor;
-use Pushery\LegalConsent\Contracts\SendsNoticeMail;
 use Pushery\LegalConsent\Enums\DocumentType;
 use Pushery\LegalConsent\Enums\NoticeMode;
 use Pushery\LegalConsent\Events\NoticeDispatched;
@@ -34,6 +32,7 @@ use Pushery\LegalConsent\Support\IntegerSetting;
 use Pushery\LegalConsent\Support\NoticeAttempts;
 use Pushery\LegalConsent\Support\NoticeMailConfig;
 use Pushery\LegalConsent\Support\ReportedNotificationFailures;
+use Pushery\LegalConsent\Support\TransportDeliverability;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Formatter\OutputFormatter;
 use Throwable;
@@ -73,10 +72,18 @@ use Throwable;
  * removes the bulk of duplication without a unique constraint; a proof written by a genuinely
  * simultaneous sweep in the same window is still tolerated (a duplicate email is acceptable, a
  * missed notice is not). A notice that fails is counted against its subject and brings the version
- * back while the subject has attempts left — see {@see ReopenVersionOnNoticeFailure}. On a
- * synchronous queue that failure surfaces inside this run, and it ends the subject's notice on
- * that channel, not the run ({@see self::sendTo()}). A subject that has no attempts left is
- * reported on every run, and the run exits non-zero, because its notice is still owed.
+ * back while the subject has attempts left — see {@see ReopenVersionOnNoticeFailure}. It does so for
+ * this subject alone: the watermark stays, and a party that joined since the sweep that stamped it
+ * is not written to. What failed is the mail, so the mail alone is sent again
+ * ({@see ChangeNotification::byMailAlone()}). On a synchronous queue that failure surfaces inside
+ * this run, and it ends the subject's notice on that channel, not the run ({@see self::sendTo()}). A
+ * subject that has no attempts left is reported on every run, and the run exits non-zero, for as long
+ * as its notice is owed.
+ *
+ * A notice without the mandatory content of its mode goes out all the same, and the run exits non-zero
+ * for it. Its proof counts for as long as the wording lacks that content, so no run sends the same text
+ * twice. Once the wording is corrected, `legal-consent:renotify` brings the version back, and the
+ * subjects who have such a proof alone get the complete notice.
  */
 #[AsCommand(name: 'legal-consent:dispatch-notices')]
 final class DispatchDueLegalNoticesCommand extends Command implements Isolatable
@@ -114,18 +121,22 @@ final class DispatchDueLegalNoticesCommand extends Command implements Isolatable
         return CarbonInterval::minutes(self::LOCK_MINUTES);
     }
 
-    public function handle(AffectedSubjectResolver $resolver, LegalConsentMonitor $monitor, ReportedNotificationFailures $reported): int
-    {
+    public function handle(
+        AffectedSubjectResolver $resolver,
+        LegalConsentMonitor $monitor,
+        ReportedNotificationFailures $reported,
+        TransportDeliverability $transports,
+    ): int {
         DB::disableQueryLog();
 
         if ($this->tablesAreMissing(['legal_documents', 'legal_consents', 'legal_notices'])) {
             return self::SUCCESS;
         }
 
-        $proofEnabled = (bool) config('legal-consent.durable_medium.proof', true);
+        $proofEnabled = $this->proofIsOn();
 
         if ($this->option('dry-run')) {
-            return $this->report($resolver);
+            return $this->report($resolver, $transports);
         }
 
         $versions = $this->dueVersions();
@@ -140,8 +151,8 @@ final class DispatchDueLegalNoticesCommand extends Command implements Isolatable
             // Count before sending, always — not only when a limit is configured. The size of a
             // send is the one number an operator can never recover afterwards, and the aggregate
             // line at the end cannot say which version it belonged to. It counts whom this run will
-            // send to, the same subjects the stream below serves: a version re-opened for a handful
-            // of failed notices is not held back because its whole audience exceeds the brake.
+            // send to, the same subjects the stream below serves: a version that came back for a
+            // handful of failed notices is not held back because its whole audience exceeds the brake.
             $audience = $resolver->countForVersion($version, skipNotified: $proofEnabled);
 
             $this->line(OutputFormatter::escape(sprintf(
@@ -210,7 +221,7 @@ final class DispatchDueLegalNoticesCommand extends Command implements Isolatable
             // receives it. The proof row records the same fact per delivery; what was missing was
             // anyone reading it: a notice with an emptied § 308 Nr. 5 lit. b warning went out, was
             // logged as deficient, stamped the watermark and ended the run at exit 0.
-            if (! $this->mandatoryContentPresent($notification, $version)) {
+            if (! $notification->completeInItsLanguage()) {
                 $deficient++;
                 $this->error(OutputFormatter::escape(sprintf(
                     '  %s %s (%s) does not carry the mandatory content its notice mode requires — the notice goes out, but it cannot found a deemed acceptance. Fix the `legal-consent::notifications` lines for this locale, then re-run with `legal-consent:renotify`.',
@@ -221,6 +232,7 @@ final class DispatchDueLegalNoticesCommand extends Command implements Isolatable
             }
 
             $before = $notified;
+            $began = CarbonImmutable::now();
 
             // Resumable: skip subjects already proved for this version, so a killed or
             // lock-expired run resumes on those still owed a notice. `skipNotified` only bites when
@@ -249,8 +261,12 @@ final class DispatchDueLegalNoticesCommand extends Command implements Isolatable
                     // queued: without a pin the worker would render it in whatever locale it
                     // happens to run under.
                     foreach ($subjects as $position => $subject) {
+                        // A subject whose mail failed on an earlier run has had the notice on its
+                        // other channels, so it gets the mail alone.
+                        $owed = $queued?->mailFailed($subject) === true ? $notification->byMailAlone() : $notification;
+
                         try {
-                            $this->sendTo($subject, $notification, $reported);
+                            $this->sendTo($subject, $owed, $reported);
                         } catch (Throwable $exception) {
                             // A failure Laravel did not report ends the run (see sendTo()). From
                             // this subject on no notice was handed over, so none of them may stand
@@ -266,7 +282,16 @@ final class DispatchDueLegalNoticesCommand extends Command implements Isolatable
                     $notified += $subjects->count();
                 });
 
-            $version->forceFill(['notified_at' => CarbonImmutable::now()])->saveQuietly();
+            if ($proofEnabled) {
+                NoticeAttempts::settle($version, $began);
+            }
+
+            // A version that came back for its attempts keeps the stamp of the sweep that reached its
+            // whole audience, and one `legal-consent:renotify` cleared while this run was serving them
+            // stays clear, so the next run serves everybody it was cleared for.
+            if ($version->notified_at === null) {
+                $version->forceFill(['notified_at' => CarbonImmutable::now()])->saveQuietly();
+            }
 
             // The signal that says how far a legally required communication reached. A sweep that
             // reaches nobody and still ends green is the defect this package has already paid for
@@ -309,7 +334,7 @@ final class DispatchDueLegalNoticesCommand extends Command implements Isolatable
             $monitor->heartbeat('legal-consent:dispatch-notices.expired', $expired);
         }
 
-        $unreachable = $this->reportUnreachable();
+        $unreachable = $this->reportUnreachable($resolver, $transports);
 
         if ($unreachable > 0) {
             $monitor->heartbeat('legal-consent:dispatch-notices.unreachable', $unreachable);
@@ -319,57 +344,70 @@ final class DispatchDueLegalNoticesCommand extends Command implements Isolatable
     }
 
     /**
-     * Names every version with subjects whose notice failed `notifications.max_attempts` times, and
-     * returns how many subjects that is.
+     * Names every version with subjects whose notice failed `notifications.max_attempts` times and is
+     * still owed, and returns how many subjects that is.
      *
-     * Reported on every run, not only the one that gave up, because each of those notices is still
-     * owed and nothing else in the schedule says so. The way out is to reach the subject: correct the
-     * address and run `legal-consent:renotify`, which tries every subject of the version again, or
-     * erase a subject that is gone.
+     * Reported on every run, not only the one that gave up, because nothing else in the schedule says
+     * so. The way out is to reach the subject: correct the address, or the mailer, and run
+     * `legal-consent:renotify`, which tries every subject of the version again, or erase a subject that
+     * is gone. While the default mailer delivers to nobody the report names it, because a notice goes
+     * out on it unless its class names another.
+     *
+     * So it is reported only where that way is open. A subject that agreed to the version since is owed
+     * no notice, and neither is anybody for a version a later major replaced. Past the objection
+     * deadline of a deemed consent no notice goes out any more: there
+     * `legal-consent:close-objection-windows` counts the subjects silence does not bind, and what they
+     * need is a new version.
      */
-    private function reportUnreachable(): int
+    private function reportUnreachable(AffectedSubjectResolver $resolver, TransportDeliverability $transports): int
     {
-        $unreachable = NoticeAttempts::unreachable();
+        $unreachable = 0;
+        $mailer = $transports->nonDeliveringNoticeMailer();
 
-        if ($unreachable === []) {
-            return 0;
-        }
+        foreach (NoticeAttempts::whereAnyGivenUp($this->servedVersions())->get() as $version) {
+            $subjects = $this->passedDeadline($version) instanceof CarbonImmutable ? 0 : $resolver->countUnreachable($version);
 
-        $versions = LegalDocument::model()::query()
-            ->withoutGlobalScope(TenantScope::class) // the sweep crosses tenants
-            ->whereKey(array_keys($unreachable))
-            ->get();
+            if ($subjects === 0) {
+                continue;
+            }
 
-        foreach ($unreachable as $documentId => $subjects) {
-            $version = $versions->find($documentId);
-
+            $unreachable += $subjects;
             $this->error(OutputFormatter::escape(sprintf(
-                '  %s: %d subject(s) could not be reached after %d attempt(s), and their notice is still owed. Correct the address and run `legal-consent:renotify`, or erase a subject that is gone.',
-                $version instanceof LegalDocument ? "{$version->key} {$version->version} ({$version->locale})" : "version #{$documentId}",
-                $subjects,
-                NoticeAttempts::maxAttempts(),
+                '  %s %s (%s): %s',
+                $version->key,
+                $version->version,
+                $version->locale,
+                $this->whyUnreachable($subjects, $mailer),
             )));
         }
 
-        return array_sum($unreachable);
+        return $unreachable;
     }
 
     /**
-     * Does this version's notice carry the mandatory content its regime demands?
+     * What the report says about the subjects of one version, and what to do about them.
      *
-     * Evaluated inside the version's locale — the same locale the notice is rendered and proved
-     * in — or it would pass on a translation the subject never receives.
+     * @param  array{0: string, 1: list<string>}|null  $mailer  the default mailer with the transports it
+     *                                                          reaches that deliver to nobody, where it does
      */
-    private function mandatoryContentPresent(BaseNotification&SendsNoticeMail $notification, LegalDocument $version): bool
+    private function whyUnreachable(int $subjects, ?array $mailer): string
     {
-        $original = app()->getLocale();
-        app()->setLocale($version->locale);
-
-        try {
-            return $notification->mandatoryContentPresent();
-        } finally {
-            app()->setLocale($original);
+        if ($mailer === null) {
+            return sprintf(
+                '%d subject(s) could not be reached after %d attempt(s), and their notice is still owed. The rows of legal_notice_attempts say who they are. Correct the address, or the mailer the notice went out on, and run `legal-consent:renotify`, or erase a subject that is gone.',
+                $subjects,
+                NoticeAttempts::maxAttempts(),
+            );
         }
+
+        [$name, $dropping] = $mailer;
+
+        return sprintf(
+            "%d subject(s) have no proof of their notice and no attempt left, and it is still owed. The rows of legal_notice_attempts say who they are. The default mailer '%s' reaches a transport that delivers to nobody (%s), and a notice goes out on it unless its class names another. Point MAIL_MAILER at a mailer that sends, keep log and array out of the list of a failover or roundrobin mailer, and run `legal-consent:renotify`. Where the class names a mailer of its own, correct that one or the address.",
+            $subjects,
+            $name,
+            implode(', ', $dropping),
+        );
     }
 
     /**
@@ -411,6 +449,23 @@ final class DispatchDueLegalNoticesCommand extends Command implements Isolatable
      */
     private function dueVersions(): Collection
     {
+        return $this->servedVersions()
+            // Not yet swept, or swept and owing a notice to try again: one that failed, or one lost on
+            // its way. The attempts are read only while the proof is on, because without it nothing
+            // records a delivery that would end them.
+            ->where(fn (Builder $query): Builder => $this->proofIsOn()
+                ? NoticeAttempts::orWhereRetryDue($query->whereNull('notified_at'))
+                : $query->whereNull('notified_at'))
+            ->get();
+    }
+
+    /**
+     * The versions whose notice is this command's to send, whether or not one is owed right now.
+     *
+     * @return Builder<LegalDocument>
+     */
+    private function servedVersions(): Builder
+    {
         return LegalDocument::model()::query()
             ->withoutGlobalScope(TenantScope::class) // sweep every tenant's due versions
             // The active version and the earlier ones of its major: a correction published after a
@@ -427,11 +482,15 @@ final class DispatchDueLegalNoticesCommand extends Command implements Isolatable
             // row that came another way, a restored dump or a hand edit, as the gate and the banner do.
             ->where('type', '!=', DocumentType::Informational->value)
             ->whereNotNull('announce_from')
-            ->where('announce_from', '<=', CarbonImmutable::now())
-            // Not yet swept, or swept and owing a notice to try again: one that failed while the
-            // sweep was still running, or one lost on its way.
-            ->where(fn (Builder $query): Builder => NoticeAttempts::orWhereRetryDue($query->whereNull('notified_at')))
-            ->get();
+            ->where('announce_from', '<=', CarbonImmutable::now());
+    }
+
+    /**
+     * Whether the durable-medium proof is on, read the way the listeners that write it read it.
+     */
+    private function proofIsOn(): bool
+    {
+        return filter_var(config('legal-consent.durable_medium.proof', true), FILTER_VALIDATE_BOOL);
     }
 
     /**
@@ -447,14 +506,14 @@ final class DispatchDueLegalNoticesCommand extends Command implements Isolatable
      * (the sweep's own error, `legal-consent:renotify`, the config comment) send an operator here
      * for exactly the case the brake decides.
      */
-    private function report(AffectedSubjectResolver $resolver): int
+    private function report(AffectedSubjectResolver $resolver, TransportDeliverability $transports): int
     {
-        $proofEnabled = (bool) config('legal-consent.durable_medium.proof', true);
+        $proofEnabled = $this->proofIsOn();
         $held = 0;
+        $deficient = 0;
         $expired = 0;
 
         foreach ($this->dueVersions() as $version) {
-            $total = $resolver->countForVersion($version);
             // The resume predicate skips subjects already proofed for this version, so reporting
             // the raw total would overstate a resumed run.
             //
@@ -479,6 +538,9 @@ final class DispatchDueLegalNoticesCommand extends Command implements Isolatable
             // notice rather than less, which is the safe direction here, but it is not the same
             // number.
             $remaining = $resolver->countForVersion($version, skipNotified: $proofEnabled);
+            // A version that came back for its attempts is owed to their subjects alone. Counting its
+            // whole audience here would book every party that joined since as already served.
+            $total = $version->notified_at === null ? $resolver->countForVersion($version) : $remaining;
             // The floor changes nothing observable: the resume count reads the same audience with one
             // more condition, so it never exceeds the total. It stays to say the difference cannot go
             // negative.
@@ -531,10 +593,27 @@ final class DispatchDueLegalNoticesCommand extends Command implements Isolatable
                 $proofed,
                 $remaining,
             )));
+
+            // The real run sends such a notice and then ends non-zero, so the preview names it while
+            // the wording can still be corrected first. It also says why a version that was cleared
+            // before its wording was corrected has nobody to write to: until then every proof counts.
+            if (! $this->notificationFor($version)->completeInItsLanguage()) {
+                $deficient++;
+                $this->error(OutputFormatter::escape(sprintf(
+                    '  %s %s (%s) does not carry the mandatory content its notice mode requires. Fix the `legal-consent::notifications` lines for this locale before the sweep sends it.',
+                    $version->key,
+                    $version->version,
+                    $version->locale,
+                )));
+            }
         }
 
         $this->info('Dry run — nothing was sent, no proof was written, no watermark was stamped.');
         $this->line('NoticeDispatching listeners are not asked in a dry run, so a version one of them would hold back is counted here as one that would be sent.');
+
+        if ($deficient > 0) {
+            $this->error(OutputFormatter::escape("{$deficient} version(s) lack the mandatory content of their notice, and silence cannot bind against it. Fix the wording first; a subject the deficient notice already reached gets the complete one after `legal-consent:renotify`."));
+        }
 
         if ($held > 0) {
             $this->error(OutputFormatter::escape("{$held} version(s) would be held back by notifications.max_recipients_per_run. Re-run with --force or raise the limit."));
@@ -546,9 +625,9 @@ final class DispatchDueLegalNoticesCommand extends Command implements Isolatable
 
         // The subjects the real run gives up on are owed a notice whether or not anything is sent,
         // so the preview names them on the same exit code.
-        $unreachable = $this->reportUnreachable();
+        $unreachable = $this->reportUnreachable($resolver, $transports);
 
-        return $held > 0 || $expired > 0 || $unreachable > 0 ? self::FAILURE : self::SUCCESS;
+        return $held > 0 || $deficient > 0 || $expired > 0 || $unreachable > 0 ? self::FAILURE : self::SUCCESS;
     }
 
     /** The objection deadline of a deemed-consent version, when it has already passed. */
