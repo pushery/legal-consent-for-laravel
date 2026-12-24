@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Pushery\LegalConsent\Support;
 
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Pushery\LegalConsent\Enums\ConsentAction;
 use Pushery\LegalConsent\Enums\NoticeMode;
@@ -20,8 +22,8 @@ use Pushery\LegalConsent\Models\LegalDocument;
 final class DeemedAcceptanceDecision
 {
     /**
-     * @param  LegalConsent|null  $latest  the subject's most recent action for this document+locale,
-     *                                     read live (not from the sweep's ledger snapshot)
+     * @param  LegalConsent|null  $latest  what {@see latestThatCounts()} answers for the subject, read live
+     *                                     (not from the sweep's ledger snapshot)
      */
     public function shouldDeem(?LegalConsent $latest, LegalDocument $version, bool $noticeProved): bool
     {
@@ -75,21 +77,71 @@ final class DeemedAcceptanceDecision
         // Compared by order rather than for equality, as the banner compares it. The sweep also
         // closes the window of an earlier version of the active major, and a later version of that
         // major carries the change it announced. A subject who accepted the later version holds the
-        // change already, and so does one this sweep deemed, because a deemed acceptance is
-        // recorded against the active version.
+        // change already, and so does one this sweep deemed, because the row of a deemed acceptance
+        // names $version itself or a later one that carries it ({@see versionAgreedTo()}).
         return version_compare($latest->document_version, $version->version, '<');
     }
 
     /**
-     * The subject's most recent action for $version's document and locale that has a say in whether
-     * silence binds them to it, read live.
+     * The version a subject agrees to by staying silent on $change: the newest one of its major in its
+     * language before the next deemed change, and $change itself where nothing has followed it.
      *
-     * An objection has one when it was recorded against $version itself, or when it was a
-     * Widerspruch against an earlier deemed change, declared inside that change's objection window:
-     * that subject never took the version $version builds on, and silence must not bind them to
-     * what they rejected. An objection recorded while no change was open to it answered nothing
-     * (§ 308 Nr. 5 BGB: the period to object begins with the notice). It is passed over, and the
-     * action before it decides, so a subject who ended the contract before objecting stays ended.
+     * A correction of its text and an info-only change after it carry $change, so the agreement names the
+     * text they left. Another deemed change has an objection window of its own. Silence on $change agrees
+     * to none of what that one announced, whether its window is still open or was closed in the same run.
+     */
+    public function versionAgreedTo(LegalDocument $change): LegalDocument
+    {
+        return $this->versionsOfItsMajor($change)
+            ->filter(static fn (LegalDocument $other): bool => version_compare($other->version, $change->version, '>'))
+            ->takeUntil(static fn (LegalDocument $later): bool => $later->noticeMode()->usesObjectionWindow())
+            ->last() ?? $change;
+    }
+
+    /**
+     * The deemed change that keeps silence on $change open: an earlier one it carries, or the same one in
+     * another language, that can still be objected to. The one open longest where there are several, or null
+     * where every such window has closed.
+     *
+     * A later change can be announced with the nearer deadline. An agreement to it would name a text whose
+     * earlier change the subject may still reject. The languages of one change can have different deadlines as
+     * well. An objection counts in all of them, and so does the version a party holds, so an agreement booked
+     * in the first language would take away the objection the notice in another one still offers. Nobody is
+     * bound to $change before the last of these deadlines. A language published after the agreement was booked
+     * is not known here yet, and it undoes no agreement.
+     */
+    public function stillOpenBefore(LegalDocument $change, CarbonImmutable $now): ?LegalDocument
+    {
+        return LegalDocument::model()::query()->withoutGlobalScopes()
+            ->whereKeyNot($change->getKey())
+            ->where('key', $change->key)
+            // Null on a version created in this process, until it is read back.
+            ->where('tenant_id', $change->tenant_id ?? '')
+            ->where('major_version', $change->major_version)
+            ->where('notice_mode', NoticeMode::DeemedConsent->value)
+            ->where('objection_deadline', '>', $now)
+            ->orderBy('objection_deadline')
+            ->get()
+            ->filter(static fn (LegalDocument $other): bool => version_compare($other->version, $change->version, '<='))
+            ->last();
+    }
+
+    /**
+     * What decides whether silence binds the subject to $version: their most recent action on the
+     * document that has a say in it, read live, or null where none has.
+     *
+     * An objection and a termination are declarations about the contract, so they count in every
+     * language. Each is recorded in the language of the screen it was given on, or in the default
+     * language where the caller names none, and that need not be the language the change was announced
+     * in. What the subject agreed to is read in the language of $version alone, because an agreement by
+     * silence is recorded per language: a party who stays silent in two of them is bound to both texts.
+     *
+     * An objection that answers $version rules its fiction out. One that answered an earlier change does
+     * so until the subject expressly accepts that change, as its version or a later one. An objection that
+     * answered nothing is passed over, and the action before it decides, so a subject who ended the
+     * contract before objecting stays ended. They are a party to the text of $version again once they
+     * expressly accept the document in its language, and no objection from before the termination counts
+     * from then on. An agreement booked from their silence settles neither an objection nor a termination.
      */
     public function latestThatCounts(Model $subject, LegalDocument $version): ?LegalConsent
     {
@@ -105,38 +157,105 @@ final class DeemedAcceptanceDecision
             ->whereIn('subject_type', SubjectTypes::of($subject))
             ->where('subject_id', $subjectId)
             ->where('document_key', $version->key)
-            ->where('locale', $version->locale)
             ->orderByDesc('accepted_at')
             ->orderByDesc('id')
-            // One subject's history of one document in one locale: a few rows, which a buffered cursor holds.
+            // One subject's history of one document: a few rows, which a buffered cursor holds.
             ->cursor();
 
+        $inItsLanguage = null;
+        $partyAgain = false;
+        $acceptedSince = [];
+
         foreach ($rows as $row) {
-            if ($row->action !== ConsentAction::Objected || $this->answersAChange($row, $version)) {
-                return $row;
+            if ($row->action === ConsentAction::Objected) {
+                if ($this->answers($row, $version) || $this->standsAgainstAnEarlierChange($row, $version, $acceptedSince)) {
+                    return $row;
+                }
+
+                continue;
+            }
+
+            // Accepted again in the language of $version, the subject is a party to that text again. What
+            // they did before they ended the contract says nothing about the one they entered since.
+            if ($row->action === ConsentAction::Terminated) {
+                return $partyAgain ? $inItsLanguage : $row;
+            }
+
+            $expressly = $row->action->isAccepting() && $row->action !== ConsentAction::DeemedAccepted;
+
+            if ($expressly) {
+                $acceptedSince[] = $row->document_version;
+            }
+
+            if ($row->locale === $version->locale) {
+                $inItsLanguage ??= $row;
+                $partyAgain = $partyAgain || $expressly;
             }
         }
 
-        return null;
+        return $inItsLanguage;
     }
 
-    private function answersAChange(LegalConsent $objection, LegalDocument $version): bool
+    /**
+     * Every published version of the major $change belongs to, in its language, oldest first.
+     *
+     * @return Collection<int, LegalDocument>
+     */
+    private function versionsOfItsMajor(LegalDocument $change): Collection
     {
-        // An objection whose version cannot be read is kept: passing over one that did answer a
-        // change would bind its subject by silence.
-        if ($objection->document_id === null || $objection->document_id === $version->id) {
-            return true;
+        return LegalDocument::model()::query()->withoutGlobalScopes()
+            ->where('key', $change->key)
+            ->where('locale', $change->locale)
+            // Null on a version created in this process, until it is read back.
+            ->where('tenant_id', $change->tenant_id ?? '')
+            ->where('major_version', $change->major_version)
+            ->get()
+            ->sort(static fn (LegalDocument $one, LegalDocument $other): int => version_compare($one->version, $other->version));
+    }
+
+    /**
+     * Whether $objection answers $change: its row names that version or a later one, in whatever language,
+     * or it was declared since the announcement, whatever its row names. That is the version active in the
+     * language of the screen, which can be the older text where the change has not reached that language.
+     */
+    private function answers(LegalConsent $objection, LegalDocument $change): bool
+    {
+        return version_compare($objection->document_version, $change->version, '>=')
+            || ($change->announce_from !== null && $objection->accepted_at->greaterThanOrEqualTo($change->announce_from));
+    }
+
+    /**
+     * Whether $objection stands against another deemed change of the document, as a rule one before
+     * $version: it answered that change before its deadline, and its subject has not expressly accepted
+     * it since. They never took the text $version builds on, and silence must not bind them to what they
+     * rejected.
+     * Any other objection answered nothing (§ 308 Nr. 5 BGB: the period to object begins with the notice).
+     *
+     * @param  list<string>  $acceptedSince  the versions the subject has expressly accepted since
+     */
+    private function standsAgainstAnEarlierChange(LegalConsent $objection, LegalDocument $version, array $acceptedSince): bool
+    {
+        $changes = LegalDocument::model()::query()->withoutGlobalScopes()
+            ->where('key', $version->key)
+            // A version created in this process has no tenant loaded until it is read back. Compared with
+            // null it would find no change at all, and the objection would be passed over.
+            ->where('tenant_id', $version->tenant_id ?? '')
+            ->where('notice_mode', NoticeMode::DeemedConsent->value)
+            ->where('objection_deadline', '>=', $objection->accepted_at)
+            ->get(['version', 'announce_from'])
+            ->filter(fn (LegalDocument $change): bool => $this->answers($objection, $change))
+            ->map(static fn (LegalDocument $change): string => $change->version)
+            ->all();
+
+        // Where the version the row names is gone, nobody can tell whether it was a change. Passing over
+        // an objection that did answer one would bind its subject by silence.
+        if (! LegalDocument::model()::query()->withoutGlobalScopes()->whereKey($objection->document_id)->exists()) {
+            $changes[] = $objection->document_version;
         }
 
-        $objected = LegalDocument::model()::query()->withoutGlobalScopes()->find($objection->document_id);
-
-        if (! $objected instanceof LegalDocument) {
-            return true;
-        }
-
-        return $objected->notice_mode === NoticeMode::DeemedConsent
-            && $objected->announce_from !== null
-            && $objected->objection_deadline !== null
-            && $objection->accepted_at->betweenIncluded($objected->announce_from, $objected->objection_deadline);
+        return array_any(
+            $changes,
+            static fn (string $change): bool => ! array_any($acceptedSince, static fn (string $accepted): bool => version_compare($accepted, $change, '>=')),
+        );
     }
 }

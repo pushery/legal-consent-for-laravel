@@ -4,6 +4,125 @@ This guide documents the changes you need to make when upgrading between
 breaking versions of `pushery/legal-consent-for-laravel`. Because the package is
 still `0.x`, a **minor** bump may contain breaking changes (SemVer `0.y.z`).
 
+## 0.68.0 → 0.69.0
+
+Nothing is required of you, unless change notices go out through a mailer that ends on `log` or `array` outside your tests, a morph map gives your user model its own class name or, on MySQL, an alias that differs from it in case alone, a contract of yours runs on for a while after `Consent::terminate()`, an objection window of a deemed-consent change has closed in your application, a class of your own implements `ConsentManager` or calls `EnforceableDocumentCache::governingVersionOf()` or `NoticeAttempts::unreachable()`, you published the re-consent form, or you translated the package's screens into a language it does not ship.
+
+**Point the change notices at a mailer that sends.** A notice for a mailer that ends on `log` or `array`, directly or as a member of a `failover` or `roundrobin` mailer, is now held back before it is sent and counts as failed: the subject is tried again and reported as unreachable after `notifications.max_attempts`, and no objection window closes on them by silence. A `failover` mailer that puts `log` behind `smtp` holds the notices back on the days `smtp` works as well. Set `MAIL_MAILER` to a mailer that sends, and take `log` out of a `failover` mailer the notices go through. `php artisan legal-consent:doctor` names a default mailer that sends to nobody, and so does `legal-consent:dispatch-notices` where it reports a subject as unreachable. Under `APP_ENV=testing` the notices go out over any mailer and get their proof, as before. Once the mailer sends, a later sweep tries each subject again that is still within `notifications.max_attempts`, and `php artisan legal-consent:renotify` puts the subjects already reported as unreachable back on the sweep.
+
+**A row written over such a mailer before the upgrade stays.** `legal_notices` takes no update, so the row still counts as served.
+
+**Send the notices a map with a class's own name kept back.** Where a morph map holds an entry such as `User::class => User::class`, or on MySQL an alias that differs from the class name in case alone, no subject of that class has been told of a change since 0.60.1, and every version published since then is marked as sent. For each version of the current major whose notice is still owed, run `php artisan legal-consent:renotify` with its key, its locale and its version. The next `php artisan legal-consent:dispatch-notices` serves its subjects, and `--dry-run` counts them before anything is sent.
+
+**Announce a change yourself to a subject whose contract runs on after the termination.** `legal-consent:dispatch-notices` wrote to everybody who had ever accepted the document. It leaves out whoever has terminated the contract since and not accepted it again, except for the subjects the next paragraph is about. The ledger records when the termination was declared and not when the contract ends, so where a change takes effect in between and you owe the subject a notice of it, send it from your application.
+
+**Record a termination again where an agreement was booked over it.** Where a subject had terminated the contract in another language than the change, `legal-consent:close-objection-windows` booked their silence as an agreement. The ledger takes no correction, and the package reads such an agreement as a new acceptance of the contract: the gate takes the subject for a party again, and the notices of later changes go out to them. This query lists these agreements, except where the subject has accepted the contract again or terminated it again since that termination:
+
+```sql
+select agreed.*
+from legal_consents agreed
+where agreed.action = 'deemed_accepted'
+  and exists (
+    select 1
+    from legal_consents ended
+    where ended.action = 'terminated'
+      and ended.subject_type = agreed.subject_type
+      and ended.subject_id = agreed.subject_id
+      and ended.tenant_id = agreed.tenant_id
+      and ended.document_key = agreed.document_key
+      and (ended.accepted_at, ended.id) < (agreed.accepted_at, agreed.id)
+      and not exists (
+        select 1
+        from legal_consents later
+        where later.action in ('granted', 'acknowledged', 're_accepted', 'parental', 'confirmed', 'terminated')
+          and later.subject_type = ended.subject_type
+          and later.subject_id = ended.subject_id
+          and later.tenant_id = ended.tenant_id
+          and later.document_key = ended.document_key
+          and (later.accepted_at, later.id) > (ended.accepted_at, ended.id)
+      )
+  );
+```
+
+Call `Consent::terminate()` once more for each of these subjects. Where tenancy is on, make the call inside `app(\Pushery\LegalConsent\Support\TenantContext::class)->forTenant()` with the `tenant_id` of the row. The new record carries the day you write it, and the one before the agreement stays the evidence of when they terminated. `ConsentTerminated` fires for the new record too, so a listener of yours that ends the contract runs again.
+
+**Look for agreements booked over an objection.** `legal-consent:close-objection-windows` passed over an objection that was declared in another language than the change, or after a correction of its text had been published, and booked the silence it saw as an agreement. The ledger takes no correction, so such a row stays, and the package goes on naming its version as the one the subject holds. The objection before it is the evidence that they were not silent: they stay on the version they held before the change, and no later change is booked from their silence until they expressly accept this one. This query lists these agreements:
+
+```sql
+select agreed.*
+from legal_consents agreed
+where agreed.action = 'deemed_accepted'
+  and exists (
+    select 1
+    from legal_consents objected
+    left join legal_documents named on named.id = objected.document_id
+    join legal_documents announced
+      on announced.key = objected.document_key
+      and announced.tenant_id = objected.tenant_id
+      and announced.notice_mode = 'deemed_consent'
+      and announced.objection_deadline >= objected.accepted_at
+      and (
+        announced.announce_from <= objected.accepted_at
+        or (named.major_version, named.minor_version, named.patch_version)
+          >= (announced.major_version, announced.minor_version, announced.patch_version)
+      )
+    where objected.action = 'objected'
+      and objected.subject_type = agreed.subject_type
+      and objected.subject_id = agreed.subject_id
+      and objected.tenant_id = agreed.tenant_id
+      and objected.document_key = agreed.document_key
+      and (objected.accepted_at, objected.id) < (agreed.accepted_at, agreed.id)
+  );
+```
+
+It also lists a subject who objected to one change, expressly accepted it afterwards and stayed silent on a later one, and one who, between the objection and the agreement, terminated the contract and expressly accepted it again in the language of the agreement. These agreements stand. An agreement whose subject objected only after the deadline is not listed: the time to object was over, so it stands as well.
+
+**Look for agreements to a change that could still be objected to.** Where two deemed changes of a document could be objected to at the same time, `legal-consent:close-objection-windows` booked the silence on the one whose deadline came first against the active version, whose text contains both. A party told of one change in two languages was booked at the first of the two deadlines, while the notice in the other language still offered the objection. The ledger takes no correction, so such a row stays. It is no evidence of an agreement to the change that was still open: its subject could still object to that one, and neither the banner nor the re-consent form showed it to them any longer. This query lists these agreements:
+
+```sql
+select agreed.*
+from legal_consents agreed
+join legal_documents named on named.id = agreed.document_id
+where agreed.action = 'deemed_accepted'
+  and exists (
+    select 1
+    from legal_documents still_open
+    where still_open.key = named.key
+      and still_open.tenant_id = named.tenant_id
+      and still_open.major_version = named.major_version
+      and (still_open.minor_version, still_open.patch_version) <= (named.minor_version, named.patch_version)
+      and still_open.notice_mode = 'deemed_consent'
+      and still_open.objection_deadline > agreed.accepted_at
+      and (
+        still_open.locale = named.locale
+        or (
+          still_open.published_at <= agreed.accepted_at
+          and exists (
+            select 1
+            from legal_notices told
+            where told.document_id = still_open.id
+              and told.subject_type = agreed.subject_type
+              and told.subject_id = agreed.subject_id
+          )
+        )
+      )
+  );
+```
+
+Publish the text of each document in the result once more, in every language it has, as a new version with one new objection deadline for all of them. Its notice goes to every party again, and silence counts once that deadline has passed. A row whose subject has expressly accepted the version it names or a later one since needs nothing.
+
+**Run the three queries per model where a morph map was registered later.** They compare `subject_type` as it is written, and the records of one subject carry the class name of its model before the map and the alias after it. For each model of such a map, run them once with every comparison of `subject_type` replaced by a condition that takes both spellings, `subject_type in (…)`, on `agreed` as well as on the rows compared with it. MySQL reads a backslash in a string as an escape, so write each one of a class name twice there: `'App\\Models\\User'`.
+
+**A class of your own that implements `Pushery\LegalConsent\Contracts\ConsentManager` gains one method,** `deemAccepted(Model $subject, LegalDocument $version): LegalConsent`. `legal-consent:close-objection-windows` writes the agreement of a silent subject through it. The package's own manager and `Consent::fake()` have it. A class that decorates the package's manager can pass the call through.
+
+**Publish the re-consent form again if you published its view.** One document can stand in the form with several changes now, so each row and, in the WireKit view, each dialog is named after the version as well. A copy published before gives the rows of one document the same key and does not say that one objection answers them all: `php artisan vendor:publish --tag=legal-consent-views --force` brings the plain view, `php artisan vendor:publish --tag=legal-consent-wirekit --force` the WireKit one.
+
+**Add `object_confirm_every_change` to `lang/vendor/legal-consent/{locale}/ui.php` for a language the package does not ship.** Where a document has several changes that can still be objected to, the confirmation the re-consent form shows before an objection ends with this line, because one objection answers them all. The line receives `:title`. Until your language has it, the form shows it in `app.fallback_locale`.
+
+**`EnforceableDocumentCache::governingVersionOf()` is replaced by `announcedChangesFor()`.** The old method named one announced change of a document, and a document can have several open. The new one takes a language and lists the announced changes of all its documents, the oldest of each document first.
+
+**`NoticeAttempts::unreachable()` is replaced by `AffectedSubjectResolver::countUnreachable()`.** The old method counted the notices given up for every version at once. The new one takes one version and counts the subjects of its audience whose notice failed `notifications.max_attempts` times and for whom no proof of one is on record.
+
 ## 0.67.0 → 0.68.0
 
 Nothing is required of you, unless your application keeps the migrations in its own `database/migrations`, or a test of yours compares a French or Italian line of the package, the English reason a publish is refused for a document without a title, or the heading of the Dutch release dialog.

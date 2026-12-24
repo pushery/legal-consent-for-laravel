@@ -57,20 +57,23 @@ final readonly class RetentionEligibility
                 $eligible
                     // Orphaned: the subject was deleted, so no live relationship remains.
                     ->whereNull('subject_id')
-                    ->orWhereNull('subject_type')
-                    // Superseded long enough ago: a newer row exists for the same (tenant, subject,
-                    // document, locale), and it is itself past the retention of that document. The
-                    // newer row's time is when this one stopped being the current standing, which is
-                    // where its retention starts.
-                    ->orWhereExists(function (QueryBuilder $newer) use ($table, $timestamp): void {
+                    ->orWhereNull('subject_type');
+
+                // Superseded long enough ago: a newer row exists for the same (tenant, subject,
+                // document, locale), and it is itself past the retention of that document. The
+                // newer row's time is when this one stopped being the current standing, which is
+                // where its retention starts.
+                //
+                // Under either spelling of the subject's type ({@see SubjectTypes}): a row from before a
+                // morph map is superseded by a newer one under the alias.
+                foreach (SubjectTypes::comparisons('newer.subject_type', "{$table}.subject_type") as $ofTheSubject) {
+                    $eligible->orWhereExists(function (QueryBuilder $newer) use ($table, $timestamp, $ofTheSubject): void {
                         $newer
                             ->selectRaw('1')
                             ->from($table, 'newer')
                             ->whereColumn('newer.tenant_id', "{$table}.tenant_id");
 
-                        // Under either spelling of the subject's type ({@see SubjectTypes}): a row from before a
-                        // morph map is superseded by a newer one under the alias.
-                        SubjectTypes::whereSame($newer, 'newer.subject_type', "{$table}.subject_type")
+                        $ofTheSubject($newer)
                             ->whereColumn('newer.subject_id', "{$table}.subject_id")
                             ->whereColumn('newer.document_key', "{$table}.document_key")
                             ->whereColumn('newer.locale', "{$table}.locale")
@@ -78,6 +81,7 @@ final readonly class RetentionEligibility
 
                         $this->cutoffs->expiredOn($newer, "newer.{$timestamp}", 'newer.document_key');
                     });
+                }
             });
     }
 

@@ -102,6 +102,7 @@ return [
     'terminate_for' => 'Rescindir gratuitamente: :title',
     'object_confirm_title' => '¿Oponerse al cambio?',
     'object_confirm_body' => 'El cambio en «:title» no contará entonces como tu aceptación. Tu oposición se registra con la hora en que la envíes.',
+    'object_confirm_every_change' => 'Tu oposición vale para todos los cambios en «:title» a los que todavía puedes oponerte aquí.',
     'terminate_confirm_title' => '¿Rescindir gratuitamente?',
     'terminate_confirm_body' => 'Rescindes el contrato «:title» de forma gratuita antes de que el cambio surta efecto. Tu rescisión se registra con la hora en que la envíes.',
 

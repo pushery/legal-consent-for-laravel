@@ -6,6 +6,7 @@ namespace Pushery\LegalConsent\Console;
 
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Builder;
+use Pushery\LegalConsent\Console\Concerns\NamesAVersion;
 use Pushery\LegalConsent\Models\LegalDocument;
 use Pushery\LegalConsent\Models\Scopes\TenantScope;
 use Pushery\LegalConsent\Support\NoticeAttempts;
@@ -16,10 +17,14 @@ use Symfony\Component\Console\Formatter\OutputFormatter;
 /**
  * Clear a version's dispatch watermark so the next sweep considers it again.
  *
- * This exists for one situation and says so: until the notice audience became mode-dependent, an
- * info-only or deemed-consent change published as a minor bump selected no subjects, reported
- * success, and stamped `notified_at` anyway. Repairing that forward leaves a cohort behind whose
- * version will never be swept again, and a paragraph in an upgrade note is not a remedy.
+ * It was written for one situation: until the notice audience became mode-dependent, an info-only or
+ * deemed-consent change published as a minor bump selected no subjects, reported success, and stamped
+ * `notified_at` anyway. Repairing that forward leaves a cohort behind whose version will never be
+ * swept again, and a paragraph in an upgrade note is not a remedy.
+ *
+ * It is also the repair of a notice that went out without its mandatory content. Once the wording is
+ * corrected, a subject who has the proof of such a notice alone is served again with the complete one.
+ * Until then that proof counts, so a version cleared too early sends nobody the same text twice.
  *
  * `notified_at` is one of the four columns that stay writable after publish, so clearing it is a
  * legitimate operation rather than a hole in the freeze — the content, the version and the proof
@@ -36,6 +41,8 @@ use Symfony\Component\Console\Formatter\OutputFormatter;
 #[AsCommand(name: 'legal-consent:renotify')]
 final class RenotifyVersionCommand extends Command
 {
+    use NamesAVersion;
+
     protected $signature = 'legal-consent:renotify
         {key : The document key, e.g. terms}
         {locale : The locale of the version}
@@ -135,17 +142,6 @@ final class RenotifyVersionCommand extends Command
                 fn (Builder $query): Builder => $query->where('version', $requested),
                 fn (Builder $query): Builder => $query->where('is_active', true),
             );
-    }
-
-    /** Key, version and locale, and the tenant when the version belongs to one. */
-    private function label(LegalDocument $version): string
-    {
-        $tenant = $version->getAttribute(TenantContext::COLUMN);
-        $tenant = is_string($tenant) || is_int($tenant) ? (string) $tenant : '';
-
-        return $tenant === ''
-            ? "{$version->key} {$version->version} ({$version->locale})"
-            : "{$version->key} {$version->version} ({$version->locale}, tenant {$tenant})";
     }
 
     private function stringArgument(string $name): string

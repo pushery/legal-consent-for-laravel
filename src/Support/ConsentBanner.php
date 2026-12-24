@@ -104,10 +104,9 @@ final readonly class ConsentBanner
         $now ??= CarbonImmutable::now();
         $locale ??= $this->defaultLocale;
 
-        $active = $this->resolvedFor($locale)
-            // A silent correction published after an info-only change keeps that change's notice up
-            // until its date: the banner reads the announced version the text belongs to.
-            ->map(fn (LegalDocument $document): LegalDocument => $this->cache()->governingVersionOf($document))
+        // An info-only change keeps its notice up until its date, also once a later version of the
+        // document has been published.
+        $changes = $this->cache()->announcedChangesFor($locale)
             ->filter(
                 // The stored column, not noticeMode(): a null notice_mode is not an info push (the
                 // accessor would derive one from requires_reconsent), matching the previous SQL filter.
@@ -125,9 +124,9 @@ final readonly class ConsentBanner
             );
 
         $informational = [];
-        $headlines = $this->headlinesOf($active);
+        $headlines = $this->headlinesOf($changes);
 
-        foreach ($active as $document) {
+        foreach ($changes as $document) {
             $informational[] = [
                 'key' => $document->key,
                 'version' => $document->version,
@@ -143,11 +142,11 @@ final readonly class ConsentBanner
 
     /**
      * Deemed-consent (Zustimmungsfiktion) changes still within their objection window, for a
-     * subject who is a party to the contract, holds an older version of it and has not yet
-     * objected to or terminated — the banner that surfaces the objection / free-termination
-     * options while the subject can still exercise them (§ 308 Nr. 5 lit. a BGB). The fiction
-     * binds the parties and nobody else, so nobody else is offered an objection. `days_left`
-     * counts down to the objection deadline, not the effective date.
+     * subject who is a party to the contract, holds an older version of it and whose last word on
+     * it does not answer the change ({@see hasAnswered()}) — the banner that surfaces the
+     * objection / free-termination options while the subject can still exercise them (§ 308 Nr. 5
+     * lit. a BGB). The fiction binds the parties and nobody else, so nobody else is offered an
+     * objection. `days_left` counts down to the objection deadline, not the effective date.
      *
      * `object_by` is the objection deadline as the notice writes it, in the language of the banner;
      * `objection_date` keeps the ISO date for a program that reads the payload.
@@ -241,9 +240,7 @@ final readonly class ConsentBanner
 
             // Cross-locale: an objection/termination rebuts the change (key, major), whichever
             // locale's banner it was exercised through, so it suppresses the banner everywhere.
-            $latest = $standing['latest'][$document->key]['action'] ?? null;
-
-            if ($latest === ConsentAction::Objected->value || $latest === ConsentAction::Terminated->value) {
+            if ($this->hasAnswered($subject, $document, $standing['latest'][$document->key]['action'] ?? null)) {
                 continue; // the subject already objected or terminated
             }
 
@@ -254,15 +251,16 @@ final readonly class ConsentBanner
     }
 
     /**
-     * Deemed-consent changes whose objection window has closed and which have not taken effect yet, for a party who
-     * has neither objected nor terminated.
+     * Deemed-consent changes whose objection window has closed and which have not taken effect yet, for a party
+     * whose last word on the document does not answer the change ({@see hasAnswered()}).
      *
      * The notice names two rights with two dates: the objection until the deadline, and the free termination until
      * the change takes effect, which the publisher always puts after the deadline. Between the two only the
      * termination is left, and {@see deemedDocumentsFor()} no longer lists the change: its window is closed, and a
      * party who stayed silent holds the version once `legal-consent:close-objection-windows` booked the agreement.
-     * So a party is anyone who holds the contract here, whichever version. Whether the notice named the termination
-     * at all is the caller's question ({@see FreeTermination}).
+     * So a party is anyone who holds the contract here, whichever version. One who holds the change itself agreed to it
+     * before their last word, and an objection does not undo that agreement, so the termination stays. Whether the notice
+     * named it at all is the caller's question ({@see FreeTermination}).
      *
      * @return list<LegalDocument>
      */
@@ -270,8 +268,7 @@ final readonly class ConsentBanner
     {
         $now ??= CarbonImmutable::now();
 
-        $closed = $this->resolvedFor($locale ?? $this->defaultLocale)
-            ->map(fn (LegalDocument $document): LegalDocument => $this->cache()->governingVersionOf($document))
+        $closed = $this->cache()->announcedChangesFor($locale ?? $this->defaultLocale)
             ->filter(
                 fn (LegalDocument $document): bool => $document->notice_mode === NoticeMode::DeemedConsent
                     && $this->announced($document, $now)
@@ -290,9 +287,14 @@ final readonly class ConsentBanner
         $documents = [];
 
         foreach ($closed as $document) {
-            $latest = $standing['latest'][$document->key]['action'] ?? null;
+            if (! isset($holdings[$document->key])) {
+                continue; // not a party to this contract, or no longer one
+            }
 
-            if (! isset($holdings[$document->key]) || $latest === ConsentAction::Objected->value || $latest === ConsentAction::Terminated->value) {
+            $held = $standing['version'][$document->key] ?? null;
+            $agreed = $held !== null && version_compare($held, $document->version, '>=');
+
+            if (! $agreed && $this->hasAnswered($subject, $document, $standing['latest'][$document->key]['action'] ?? null)) {
                 continue;
             }
 
@@ -300,6 +302,29 @@ final readonly class ConsentBanner
         }
 
         return $documents;
+    }
+
+    /**
+     * Whether the subject's last word on the document answers the change, so that nothing is left to
+     * object to.
+     *
+     * A termination does. An objection does where one of theirs keeps them out of the change
+     * ({@see DeemedAcceptanceDecision::latestThatCounts()}). One that answered no change hides nothing:
+     * silence binds the party as if they had not declared it. That holds on the page of every language, also
+     * of one in which they did not accept the contract again after ending it, because an objection counts
+     * whatever page it is declared on.
+     * Asked only where the last action is an objection, because it costs a read of its own and the banner
+     * runs on every page render.
+     *
+     * @param  string|null  $latest  the subject's latest action on the document, in any language
+     */
+    private function hasAnswered(Model $subject, LegalDocument $document, ?string $latest): bool
+    {
+        if ($latest !== ConsentAction::Objected->value) {
+            return $latest === ConsentAction::Terminated->value;
+        }
+
+        return new DeemedAcceptanceDecision()->latestThatCounts($subject, $document)?->action === ConsentAction::Objected;
     }
 
     /**
@@ -383,9 +408,9 @@ final readonly class ConsentBanner
      */
     private function upcomingDeemed(string $locale, CarbonImmutable $now): SupportCollection
     {
-        return $this->resolvedFor($locale)
-            // An objection window stays open across a silent correction of the text it concerns.
-            ->map(fn (LegalDocument $document): LegalDocument => $this->cache()->governingVersionOf($document))
+        // An objection window stays open until its own deadline, also once a later version of the
+        // document has been published, so one document can have several open at once.
+        return $this->cache()->announcedChangesFor($locale)
             ->filter(
                 fn (LegalDocument $document): bool => $document->notice_mode === NoticeMode::DeemedConsent
                     && $this->announced($document, $now)

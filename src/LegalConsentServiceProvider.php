@@ -13,6 +13,7 @@ use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\Foundation\CachesConfiguration;
 use Illuminate\Contracts\Translation\Loader;
 use Illuminate\Notifications\Events\NotificationFailed;
+use Illuminate\Notifications\Events\NotificationSending;
 use Illuminate\Notifications\Events\NotificationSent;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Cache;
@@ -47,6 +48,7 @@ use Pushery\LegalConsent\Contracts\NamesLegalTexts;
 use Pushery\LegalConsent\Contracts\ResolvesNoticeIdentity;
 use Pushery\LegalConsent\Events\LegalDocumentPublished;
 use Pushery\LegalConsent\Http\Middleware\EnsureLegalConsent;
+use Pushery\LegalConsent\Listeners\CancelNoticeOnNonDeliveringMailer;
 use Pushery\LegalConsent\Listeners\FlushEnforceableCacheOnPublish;
 use Pushery\LegalConsent\Listeners\RecordConsentOnRegistration;
 use Pushery\LegalConsent\Listeners\ReopenVersionOnNoticeFailure;
@@ -310,6 +312,10 @@ final class LegalConsentServiceProvider extends ServiceProvider
         // notice sweep reads from it. Laravel resolves a class listener from the container on every
         // event, so any other binding would hand each event a record nobody reads.
         $this->app->singleton(ReportedNotificationFailures::class);
+
+        // One instance for the same reason: Laravel calls it for a refused mail, the other two listeners
+        // of the notice path report through it, and it remembers which send it has counted.
+        $this->app->singleton(ReopenVersionOnNoticeFailure::class);
     }
 
     public function boot(): void
@@ -343,6 +349,11 @@ final class LegalConsentServiceProvider extends ServiceProvider
         // honored.
         Event::listen(NotificationSent::class, WriteNoticeDeliveryProof::class);
         Event::listen(NotificationFailed::class, ReopenVersionOnNoticeFailure::class);
+
+        // A notice whose mailer delivers nowhere is held back before the channel sends it, and the
+        // attempt counts as failed. Stopped after the send instead, a `failover` mailer that still
+        // delivered through a working member would serve the subject again on every retry.
+        Event::listen(NotificationSending::class, CancelNoticeOnNonDeliveringMailer::class);
 
         // Which exception a failed notice was reported with, so the sweep can carry on past a
         // refusal that surfaces inside its own run on a synchronous queue.

@@ -102,6 +102,7 @@ return [
     'terminate_for' => 'Résilier gratuitement : :title',
     'object_confirm_title' => 'S’opposer à la modification ?',
     'object_confirm_body' => 'La modification de « :title » ne vaudra alors pas acceptation de ta part. Ton opposition est enregistrée avec l’heure à laquelle tu l’envoies.',
+    'object_confirm_every_change' => 'Ton opposition vaut pour toutes les modifications de « :title » auxquelles tu peux encore t’opposer ici.',
     'terminate_confirm_title' => 'Résilier gratuitement ?',
     'terminate_confirm_body' => 'Tu résilies gratuitement le contrat « :title » avant que la modification ne prenne effet. Ta résiliation est enregistrée avec l’heure à laquelle tu l’envoies.',
 

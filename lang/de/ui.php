@@ -102,6 +102,7 @@ return [
     'terminate_for' => 'Kostenfrei kündigen: :title',
     'object_confirm_title' => 'Der Änderung widersprechen?',
     'object_confirm_body' => 'Die Änderung an „:title“ gilt dann nicht als deine Zustimmung. Dein Widerspruch wird mit dem Zeitpunkt erfasst, zu dem du ihn abschickst.',
+    'object_confirm_every_change' => 'Dein Widerspruch gilt für alle Änderungen an „:title“, denen du hier noch widersprechen kannst.',
     'terminate_confirm_title' => 'Kostenfrei kündigen?',
     'terminate_confirm_body' => 'Du kündigst den Vertrag „:title“ kostenfrei, bevor die Änderung wirksam wird. Deine Kündigung wird mit dem Zeitpunkt erfasst, zu dem du sie abschickst.',
 

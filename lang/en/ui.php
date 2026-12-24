@@ -105,6 +105,7 @@ return [
     'terminate_for' => 'Terminate free of charge: :title',
     'object_confirm_title' => 'Object to the change?',
     'object_confirm_body' => 'The change to “:title” will then not count as your agreement. Your objection is recorded with the time you send it.',
+    'object_confirm_every_change' => 'Your objection counts for every change to “:title” that you can still object to here.',
     'terminate_confirm_title' => 'Terminate free of charge?',
     'terminate_confirm_body' => 'You terminate the contract “:title” free of charge before the change takes effect. Your termination is recorded with the time you send it.',
 

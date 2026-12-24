@@ -86,7 +86,49 @@ abstract class ChangeNotification extends Notification implements SendsNoticeMai
         'objection_min_days', 'source_version',
     ];
 
+    /**
+     * Whether this notice goes out by mail and on no other channel ({@see byMailAlone()}).
+     *
+     * Protected rather than private, because a queued notice is written from the properties its own
+     * class can see, and a private one declared here is not among those of a subclass.
+     */
+    protected bool $mailAlone = false;
+
     public function __construct(public readonly LegalDocument $document) {}
+
+    /**
+     * This notice for a subject that is owed its mail again and has it on the other channels already.
+     *
+     * A mail that did not go out is tried again, and the channels beside it had their turn in the
+     * first attempt: on every channel again, the `database` one would store the notice once per
+     * attempt. The notice sweep sends this copy to a subject whose mail failed.
+     */
+    public function byMailAlone(): static
+    {
+        $notice = clone $this;
+        $notice->mailAlone = true;
+
+        return $notice;
+    }
+
+    /**
+     * Whether this notice carries its mandatory content in the language of its version.
+     *
+     * {@see mandatoryContentPresent()} asks the translator in the language the application runs in at
+     * the moment. The notice is rendered and proved in the version's own language, so asked in any
+     * other it would pass on a translation the subject never receives.
+     */
+    public function completeInItsLanguage(): bool
+    {
+        $original = app()->getLocale();
+        app()->setLocale($this->document->locale);
+
+        try {
+            return $this->mandatoryContentPresent();
+        } finally {
+            app()->setLocale($original);
+        }
+    }
 
     /**
      * Columns a queued notice job does not need restored with its document.
@@ -141,6 +183,10 @@ abstract class ChangeNotification extends Notification implements SendsNoticeMai
      */
     public function via(object $notifiable): array
     {
+        if ($this->mailAlone) {
+            return ['mail'];
+        }
+
         $channels = config('legal-consent.notifications.channels', ['mail', 'database']);
 
         if (is_array($channels)) {
@@ -275,22 +321,45 @@ abstract class ChangeNotification extends Notification implements SendsNoticeMai
      * the job up, which can be minutes later under load. A subject who agreed in between has
      * already done the thing the notice is about to ask them to do, and telling them again is at
      * best noise — at worst, for a re-consent notice, it reads as if their agreement did not
-     * register.
+     * register. A subject who ended the document in between is no party any more, and a notice in
+     * any mode would read as if their termination did not register.
      *
-     * Only the gating mode is skipped, and only on a document that no longer gates them. An
-     * info-only or deemed-consent notice is owed regardless of what the subject does, so
-     * suppressing one would drop a legally required communication. The one exception is a
-     * deemed-consent notice whose objection deadline has passed, and its own class says why
-     * ({@see DeemedConsentNotice::shouldSend()}).
+     * Of a subject who is still a party only the gating mode asks more, and only skips a document
+     * that no longer gates them. An info-only or deemed-consent notice is owed to every party,
+     * whatever they agreed to, so suppressing one would drop a legally required communication. The
+     * one exception is a deemed-consent notice whose objection deadline has passed, and its own
+     * class says why ({@see DeemedConsentNotice::shouldSend()}).
      *
      * The question is asked in the tenant of the version, the way its delivery proof is written.
      * A worker has nobody signed in, so the ambient tenant is the shared bucket, where a subject of
-     * any other tenant holds nothing and would be asked again for what they already agreed to.
+     * any other tenant holds nothing and has ended nothing.
+     *
+     * A notice that goes out by mail alone answers for its channel first. `via()` says so already,
+     * and a subclass may override it to name channels of its own, which this holds back as well.
      */
     public function shouldSend(object $notifiable, string $channel): bool
     {
-        if (! $this->document->noticeMode()->gates() || ! $notifiable instanceof Model) {
+        if ($this->mailAlone && $channel !== 'mail') {
+            return false;
+        }
+
+        if (! $notifiable instanceof Model) {
             return true;
+        }
+
+        // Restricted to the one key this answer turns on. The question runs in the worker, once
+        // per recipient, and the ledger it reads grows for the life of the account — so the
+        // unrestricted fold made a single-key yes/no cost more the longer someone had been a
+        // customer, for rows it then threw away.
+        $tenantId = $this->document->getAttribute(TenantContext::COLUMN);
+
+        $standing = app(TenantContext::class)->forTenant(
+            is_string($tenantId) ? $tenantId : '',
+            fn (): array => new ConsentGate()->standingFor($notifiable, [$this->document->key]),
+        );
+
+        if (isset($standing['ended'][$this->document->key])) {
+            return false;
         }
 
         // "Has this subject already accepted this version's major", not "is it outstanding now".
@@ -298,19 +367,8 @@ abstract class ChangeNotification extends Notification implements SendsNoticeMai
         // announcement of a change whose enforce_from is still in the future, so the document is
         // not yet enforceable and `outstanding()` would report nothing — suppressing every
         // scheduled notice the package exists to send.
-        //
-        // Restricted to the one key this answer turns on. The question runs in the worker, once
-        // per recipient, and the ledger it reads grows for the life of the account — so the
-        // unrestricted fold made a single-key yes/no cost more the longer someone had been a
-        // customer, for rows it then threw away.
-        $tenantId = $this->document->getAttribute(TenantContext::COLUMN);
-
-        $held = app(TenantContext::class)->forTenant(
-            is_string($tenantId) ? $tenantId : '',
-            fn (): array => new ConsentGate()->currentHoldings($notifiable, [$this->document->key]),
-        );
-
-        return ! ConsentGate::holds($held, $this->document->key, $this->document->major_version);
+        return ! $this->document->noticeMode()->gates()
+            || ! ConsentGate::holds(ConsentGate::holdingsOf($standing), $this->document->key, $this->document->major_version);
     }
 
     /**

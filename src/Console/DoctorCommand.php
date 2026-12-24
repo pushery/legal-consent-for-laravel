@@ -42,6 +42,7 @@ use Pushery\LegalConsent\Support\RetentionCutoffs;
 use Pushery\LegalConsent\Support\RetentionPeriod;
 use Pushery\LegalConsent\Support\SourceLanguageFallback;
 use Pushery\LegalConsent\Support\TableLookup;
+use Pushery\LegalConsent\Support\TransportDeliverability;
 use Pushery\WireKit\WireKitServiceProvider;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Formatter\OutputFormatter;
@@ -925,7 +926,8 @@ final class DoctorCommand extends Command
      * never asked — the failure mode this whole command exists against. What is answerable is the
      * one that leaves no trace in the application until a queue worker log is read: `database` is in
      * the channel list and Laravel's `notifications` table was never migrated, so every database
-     * notification job fails.
+     * notification job fails. A mailer whose transport sends to nobody at all is answerable from
+     * the configuration as well: {@see TransportDeliverability::nonDeliveringNoticeMailer()}.
      *
      * The mail is not lost with it, and that changes how loud this is. Laravel dispatches one
      * queued job per channel, so a missing table fails the database job alone, and a retry does
@@ -1160,6 +1162,7 @@ final class DoctorCommand extends Command
         $rightsUndeclared = $this->gateWithoutRightsRoutes();
         $unnamed = $this->unnamedDocuments();
         $unnamedRefused = array_filter($unnamed, static fn (array $finding): bool => $finding[2]) !== [];
+        $noticeMailer = app(TransportDeliverability::class)->nonDeliveringNoticeMailer();
 
         $database = $this->databaseFindings();
 
@@ -1372,6 +1375,42 @@ final class DoctorCommand extends Command
             $this->newLine();
             $this->line('  Create the table: php artisan make:notifications-table && php artisan migrate');
             $this->line('  Or drop the channel: legal-consent.notifications.channels');
+            $this->newLine();
+        }
+
+        // Reported, never enforced, like a channel that cannot deliver. Laravel's own default mailer is
+        // `log`, so a fresh install on a developer's machine is in this state, and a deploy step that
+        // failed on it would be switched off together with every other finding of this command.
+        if ($noticeMailer !== null) {
+            [$mailer, $dropping] = $noticeMailer;
+
+            $this->newLine();
+            // The name is the host's, from config, so it is printed as text.
+            $this->warn(OutputFormatter::escape("The default mailer '{$mailer}' reaches a transport that delivers to nobody, and a notice"));
+            $this->warn('goes out on it unless its class names another:');
+
+            foreach ($dropping as $transport) {
+                if ($transport === 'log') {
+                    $this->line('  <fg=yellow>?</> log — writes the message into the application log.');
+                } else {
+                    $this->line('  <fg=yellow>?</> array — keeps the message in memory until the process ends.');
+                }
+            }
+
+            // Read as the listener that holds the notices back reads it, which does so only while the
+            // proof is on.
+            if (filter_var(config('legal-consent.durable_medium.proof', true), FILTER_VALIDATE_BOOL)) {
+                $this->line('  Each notice is held back from it and counts as failed: it is tried again, and after');
+                $this->line('  legal-consent.notifications.max_attempts it is reported as unreachable, so no objection');
+                $this->line('  window closes on its subject by silence.');
+            } else {
+                $this->line('  With legal-consent.durable_medium.proof off, the notices go out on it all the same,');
+                $this->line('  and nothing records the ones that reached nobody.');
+            }
+
+            $this->newLine();
+            $this->line('  Point MAIL_MAILER at a mailer that sends, and keep log and array out of the list');
+            $this->line('  of a failover or roundrobin mailer.');
             $this->newLine();
         }
 

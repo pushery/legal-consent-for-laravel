@@ -102,6 +102,7 @@ return [
     'terminate_for' => 'Kosteloos opzeggen: :title',
     'object_confirm_title' => 'Bezwaar maken tegen de wijziging?',
     'object_confirm_body' => 'De wijziging van ‘:title’ geldt dan niet als jouw akkoord. Je bezwaar wordt vastgelegd met het tijdstip waarop je het verstuurt.',
+    'object_confirm_every_change' => 'Je bezwaar geldt voor alle wijzigingen van ‘:title’ waartegen je hier nog bezwaar kunt maken.',
     'terminate_confirm_title' => 'Kosteloos opzeggen?',
     'terminate_confirm_body' => 'Je zegt het contract ‘:title’ kosteloos op voordat de wijziging ingaat. Je opzegging wordt vastgelegd met het tijdstip waarop je die verstuurt.',
 

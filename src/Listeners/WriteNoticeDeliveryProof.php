@@ -17,6 +17,7 @@ use Pushery\LegalConsent\Support\NoticeAttempts;
 use Pushery\LegalConsent\Support\SubjectKey;
 use Pushery\LegalConsent\Support\SubjectToken;
 use Pushery\LegalConsent\Support\TenantContext;
+use Pushery\LegalConsent\Support\TransportDeliverability;
 use Throwable;
 
 /**
@@ -37,8 +38,20 @@ use Throwable;
  * has no mail route (no address, or a `routeNotificationForMail()` that answers null) or a
  * `MessageSending` listener cancels the message, and the event fires all the same. Nothing is
  * proved then; the attempt counts as failed ({@see ReopenVersionOnNoticeFailure::record()}), so the
- * subject is retried and, once the attempts are used up, reported as unreachable. Three further
- * things follow from writing on delivery, all of them corrections rather than side effects:
+ * subject is retried and, once the attempts are used up, reported as unreachable.
+ *
+ * The same holds for a mailer that hands the message back without sending it anywhere. The `log`
+ * and `array` transports do that, directly or as a member of a `failover` or `roundrobin` mailer.
+ * Such a notice is held back before it is sent ({@see CancelNoticeOnNonDeliveringMailer}). One that
+ * goes out over such a mailer all the same earns no row outside the tests ({@see TransportDeliverability}).
+ * That happens where a listener of the application's own answered `NotificationSending` first and Laravel
+ * asked no further, and inside `Event::defer()`, where Laravel asks after the send. Over `log` or `array`
+ * alone the attempt counts as failed in the same way. Over a list that also reaches a transport that
+ * delivers the notice may have arrived, so it is not sent again and its subject is reported as
+ * unreachable ({@see NoticeAttempts::exhaust()}).
+ *
+ * Three further things follow from writing on delivery, all of them corrections rather than side
+ * effects:
  *
  *  - a subject the worker skips gets no proof. {@see ChangeNotification::shouldSend()} runs in the
  *    worker and suppresses a re-consent notice for someone who agreed in the meantime; the sweep
@@ -64,6 +77,7 @@ final readonly class WriteNoticeDeliveryProof
         private TenantContext $tenant,
         private SubjectToken $tokens,
         private ReopenVersionOnNoticeFailure $failures,
+        private TransportDeliverability $transports,
     ) {}
 
     public function handle(NotificationSent $event): void
@@ -102,6 +116,13 @@ final readonly class WriteNoticeDeliveryProof
         $tenantId = $version->getAttribute(TenantContext::COLUMN);
         $tenantId = is_string($tenantId) ? $tenantId : '';
 
+        // Under the tenant of the proof as well: reading the mailer renders the notice, and the
+        // notice resolves its declarant as it renders, which a resolver of the application's own
+        // may do per tenant.
+        if (! $this->tenant->forTenant($tenantId, fn (): bool => $this->mailerDelivers($notification, $subject))) {
+            return;
+        }
+
         // Pin that tenant around the pseudonym lookup and the write. A worker runs
         // unauthenticated, so the ambient tenant resolves to the shared '' bucket: an unpinned
         // lookup would miss the subject's pseudonym and mint a fresh one — severing this proof
@@ -136,6 +157,58 @@ final readonly class WriteNoticeDeliveryProof
         // The proof row answers "was this subject served?" from here on, so the record of the
         // notice being on its way, and of any earlier failures, is no longer needed.
         NoticeAttempts::delivered($version, $subject);
+    }
+
+    /**
+     * Whether the mailer the notice went out on puts every message on the wire. When it does not, the
+     * attempt is recorded here, with a warning in the log.
+     *
+     * The mail channel sends through the mailer the notice's message names, and through the default
+     * mailer when it names none. A notice class of the application's own may name one in `toMail()`,
+     * for each recipient if it likes, so the notice is rendered for its subject to read the name.
+     *
+     * Over `log` or `array` alone the notice reached nobody, and the attempt counts as failed. Over a
+     * list that also reaches a transport that delivers it may have arrived, and the message does not say
+     * whether it did. Counted as one failed attempt it would be sent again, to a subject who may have it
+     * already, so its attempts are used up with this one.
+     *
+     * The warning is written on every such attempt rather than once per process. The `log` transport
+     * writes the whole message into the same log at the same moment, so one line beside it adds
+     * little, and a once-only warning would stay silent in a worker that had already reported it.
+     */
+    private function mailerDelivers(ChangeNotification $notification, Model $subject): bool
+    {
+        // While the application runs its tests every mailer counts as one that delivers, and the
+        // notice is not rendered a second time to learn which one it names.
+        if (! $this->transports->judgesMailers()) {
+            return true;
+        }
+
+        $named = $notification->toMail($subject)->mailer;
+        $dropping = $this->transports->nonDeliveringTransports($named);
+
+        if ($dropping === []) {
+            return true;
+        }
+
+        $context = [
+            'mailer' => $this->transports->mailer($named),
+            'transports' => $dropping,
+            'notification' => $notification::class,
+            'document_key' => $notification->document->key,
+        ];
+
+        if ($this->transports->mayDeliver($named)) {
+            Log::warning('legal-consent: a change notice went out on a mailer that may have delivered it nowhere, so no delivery proof is written and the notice is not sent again', $context);
+            NoticeAttempts::exhaust($notification->document, $subject);
+
+            return false;
+        }
+
+        Log::warning('legal-consent: a change notice went out on a mailer that delivers nowhere, so no delivery proof is written and the attempt counts as failed', $context);
+        $this->failures->record($notification, $subject);
+
+        return false;
     }
 
     /**

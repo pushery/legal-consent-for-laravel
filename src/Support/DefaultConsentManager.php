@@ -13,6 +13,7 @@ use Pushery\LegalConsent\Content\PublishedDocument;
 use Pushery\LegalConsent\Content\PublishedVersion;
 use Pushery\LegalConsent\Contracts\ConsentManager;
 use Pushery\LegalConsent\Enums\ConsentAction;
+use Pushery\LegalConsent\Enums\ConsentMethod;
 use Pushery\LegalConsent\Enums\DocumentType;
 use Pushery\LegalConsent\Events\ConsentConfirmationRequested;
 use Pushery\LegalConsent\Events\ConsentObjected;
@@ -385,6 +386,18 @@ readonly class DefaultConsentManager implements ConsentManager
         }
 
         return $this->append($subject, $document, ConsentAction::Terminated, $context);
+    }
+
+    public function deemAccepted(Model $subject, LegalDocument $version): LegalConsent
+    {
+        // Written into the tenant of the version, whichever one is current. Every other write resolves its
+        // document inside the current tenant and cannot leave it; this one is handed its document.
+        return app(TenantContext::class)->forTenant($version->tenant_id ?? '', fn (): LegalConsent => $this->append(
+            $subject,
+            $version,
+            ConsentAction::DeemedAccepted,
+            ConsentContext::forMethod(ConsentMethod::DeemedAcceptance),
+        ));
     }
 
     public function requestConfirmation(Model $subject, string $documentKey, ConsentContext $context, ?string $locale = null): LegalConsent

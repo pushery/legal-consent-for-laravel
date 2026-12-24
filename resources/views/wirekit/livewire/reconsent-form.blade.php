@@ -31,7 +31,8 @@
          window the termination the notice promises until the change takes effect stays on offer
          alone. Each row repeats the notice's own sentences, the termination appears only where the
          notice named it, and each control only where this mount allows it. Both write an irreversible
-         row, so each asks once in an alert-dialog, as the withdrawal does, never in the native confirm. --}}
+         row, so each asks once in an alert-dialog, as the withdrawal does, never in the native confirm.
+         A document can have several changes open at once, so a row and its dialogs carry its version. --}}
     @php($deemed ??= [])
     @if ($deemed !== [])
         <x-wirekit::stack gap="sm" as="section" aria-labelledby="lc-objections-heading" class="legal-consent-objections" wire:key="lc-objections">
@@ -39,7 +40,7 @@
 
             @foreach ($deemed as $item)
                 @php($lang = \Pushery\LegalConsent\Support\ContentLanguage::differingFrom($item['locale']))
-                <x-wirekit::stack gap="xs" wire:key="lc-deemed-{{ $item['key'] }}">
+                <x-wirekit::stack gap="xs" wire:key="lc-deemed-{{ $item['key'] }}-{{ $item['version'] }}">
                     <x-wirekit::text>
                         @if ($item['url'] !== null)
                             <x-wirekit::link :href="$item['url']" :hreflang="$lang" :lang="$lang" external>{{ $item['title'] }}</x-wirekit::link>
@@ -60,7 +61,7 @@
                     <x-wirekit::row wrap gap="sm">
                         @if ($item['objectable'])
                             {{-- It closes with the re-render its action causes, and says so, so an application that turns close-on-confirm on for every dialog does not ask this one for a confirm control. --}}
-                            <x-wirekit::alert-dialog :name="'lc-object-'.$item['key']" :close-on-confirm="false">
+                            <x-wirekit::alert-dialog :name="'lc-object-'.$item['key'].'-'.$item['version']" :close-on-confirm="false">
                                 <x-slot:trigger>
                                     <x-wirekit::button intent="danger" :aria-label="__('legal-consent::ui.object_for', ['title' => $item['title']])">
                                         {{ __('legal-consent::ui.object') }}
@@ -73,6 +74,9 @@
 
                                 <x-wirekit::alert-dialog.description>
                                     {{ __('legal-consent::ui.object_confirm_body', ['title' => $item['title']]) }}
+                                    @if ($item['shares_objection'] ?? false)
+                                        {{ __('legal-consent::ui.object_confirm_every_change', ['title' => $item['title']]) }}
+                                    @endif
                                 </x-wirekit::alert-dialog.description>
 
                                 <x-wirekit::alert-dialog.actions>
@@ -91,7 +95,7 @@
 
                         @if ($item['terminable'])
                             {{-- It closes with the re-render its action causes, and says so, so an application that turns close-on-confirm on for every dialog does not ask this one for a confirm control. --}}
-                            <x-wirekit::alert-dialog :name="'lc-terminate-'.$item['key']" :close-on-confirm="false">
+                            <x-wirekit::alert-dialog :name="'lc-terminate-'.$item['key'].'-'.$item['version']" :close-on-confirm="false">
                                 <x-slot:trigger>
                                     <x-wirekit::button intent="danger" :aria-label="__('legal-consent::ui.terminate_for', ['title' => $item['title']])">
                                         {{ __('legal-consent::ui.terminate') }}

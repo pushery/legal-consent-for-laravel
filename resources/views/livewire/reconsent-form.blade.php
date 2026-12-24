@@ -30,7 +30,8 @@
          silence (§ 308 Nr. 5 BGB). After the window, the free termination the notice promises until
          the change takes effect stays on offer alone. Each row repeats the notice's own sentences.
          The termination appears only where the notice named it, and each control appears only where
-         this mount allows it. Both write an irreversible row, so each asks once before it does. --}}
+         this mount allows it. Both write an irreversible row, so each asks once before it does. A
+         document can have several changes open at once, so a row is keyed by its version as well. --}}
     @php($deemed ??= [])
     @if ($deemed !== [])
         <section class="legal-consent-objections" aria-labelledby="lc-objections-heading" wire:key="lc-objections">
@@ -38,7 +39,7 @@
             <ul role="list">
                 @foreach ($deemed as $item)
                     @php($lang = \Pushery\LegalConsent\Support\ContentLanguage::differingFrom($item['locale']))
-                    <li wire:key="lc-deemed-{{ $item['key'] }}">
+                    <li wire:key="lc-deemed-{{ $item['key'] }}-{{ $item['version'] }}">
                         @if ($item['url'] !== null)
                             <a href="{{ $item['url'] }}"@if ($lang !== null) hreflang="{{ $lang }}" lang="{{ $lang }}"@endif aria-describedby="{{ $tabHint }}" target="_blank" rel="noopener noreferrer">{{ $item['title'] }}</a>
                         @else
@@ -52,7 +53,7 @@
                             <span>{{ __('legal-consent::notifications.deemed.termination', ['effective' => $item['effective_date']]) }}</span>
                         @endif
                         @if ($item['objectable'])
-                            <button type="button" aria-label="{{ __('legal-consent::ui.object_for', ['title' => $item['title']]) }}" wire:click="object({{ json_encode($item['key'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) }})" wire:confirm="{{ __('legal-consent::ui.object_confirm_body', ['title' => $item['title']]) }}" wire:loading.attr="aria-busy" wire:target="object({{ json_encode($item['key'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) }})">
+                            <button type="button" aria-label="{{ __('legal-consent::ui.object_for', ['title' => $item['title']]) }}" wire:click="object({{ json_encode($item['key'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) }})" wire:confirm="{{ __('legal-consent::ui.object_confirm_body', ['title' => $item['title']]) }}@if ($item['shares_objection'] ?? false) {{ __('legal-consent::ui.object_confirm_every_change', ['title' => $item['title']]) }}@endif" wire:loading.attr="aria-busy" wire:target="object({{ json_encode($item['key'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) }})">
                                 {{ __('legal-consent::ui.object') }}
                             </button>
                         @endif

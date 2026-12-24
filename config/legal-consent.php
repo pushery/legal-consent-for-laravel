@@ -301,11 +301,13 @@ return [
         /*
         | How often one subject's change notice is attempted. A notice the mail transport refuses is
         | counted against that subject and version, and the next dispatch sweep tries it again,
-        | serving only the subjects it failed for. After this many attempts the sweep stops trying
-        | and names the subject's version on every run, with a non-zero exit, because the notice is
-        | still owed: an address refused every time would otherwise get a fresh in-app notice on
-        | every run. Correct the address and run `legal-consent:renotify`, which tries every subject
-        | of the version again. Anything below 1 keeps the shipped 3, as the sweep reads it.
+        | serving only the subjects it failed for, and by mail alone: their other channels had their
+        | turn in the first attempt. After this many attempts the sweep stops trying and names the
+        | subject's version on every run, with a non-zero exit, for as long as the notice is owed.
+        | Correct what it names, the address or the mailer, and run `legal-consent:renotify`, which
+        | tries every subject of the version again, on every channel. Anything below 1 keeps the
+        | shipped 3, and anything above 32767 counts as 32767, the most the column that counts the
+        | attempts holds on PostgreSQL.
         */
         'max_attempts' => filter_var(
             env('LEGAL_CONSENT_NOTICE_MAX_ATTEMPTS', 3),
@@ -317,8 +319,8 @@ return [
         | How long a queued change notice counts as on its way, in minutes. Within this window the
         | sweep does not queue the same subject for the same version again, so a run that starts
         | over a queue that has not been worked off does not double it. A notice queued longer ago
-        | that was neither delivered nor failed is taken as lost, queued again, and counted as an
-        | attempt. Anything below 1 keeps the shipped 1440, as the sweep reads it.
+        | that was neither delivered nor failed is taken as lost, queued again on every channel, and
+        | counted as an attempt. Anything below 1 keeps the shipped 1440, as the sweep reads it.
         */
         'requeue_after_minutes' => filter_var(
             env('LEGAL_CONSENT_NOTICE_REQUEUE_AFTER_MINUTES', 1440),
@@ -898,9 +900,13 @@ return [
     | medium (dauerhafter Datenträger / Textform § 126b BGB; CJEU C-375/15 BAWAG). When
     | `proof` is on, an append-only legal_notices proof row is written for each notice the
     | mail channel has sent, at the moment it sent it. A notice still queued or refused by
-    | the transport has none, and a delivery on another channel adds none. The notice goes
-    | out on `notifications.channels`; `channels` here only names the medium the row
-    | records, `email` while it lists `mail` and `durable_message` otherwise.
+    | the transport has none, and a delivery on another channel adds none. Neither has a
+    | notice for a mailer that ends on the `log` or `array` transport, which hands the
+    | message back as sent and delivers it to nobody: unless the application runs its
+    | tests, such a notice is held back before it is sent and counts as failed, and
+    | `php artisan legal-consent:doctor` names the mailer. The notice goes out on
+    | `notifications.channels`; `channels` here only names the medium the row records,
+    | `email` while it lists `mail` and `durable_message` otherwise.
     |
     */
     'durable_medium' => [

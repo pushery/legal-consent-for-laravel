@@ -102,6 +102,7 @@ return [
     'terminate_for' => 'Recedi gratuitamente: :title',
     'object_confirm_title' => 'Opporsi alla modifica?',
     'object_confirm_body' => 'La modifica a «:title» non varrà allora come tua accettazione. La tua opposizione viene registrata con l’ora in cui la invii.',
+    'object_confirm_every_change' => 'La tua opposizione vale per tutte le modifiche a «:title» a cui puoi ancora opporti qui.',
     'terminate_confirm_title' => 'Recedere gratuitamente?',
     'terminate_confirm_body' => 'Recedi gratuitamente dal contratto «:title» prima che la modifica abbia effetto. Il tuo recesso viene registrato con l’ora in cui lo invii.',
 
