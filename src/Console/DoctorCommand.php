@@ -1409,8 +1409,17 @@ final class DoctorCommand extends Command
             }
 
             $this->newLine();
-            $this->line('  Point MAIL_MAILER at a mailer that sends, and keep log and array out of the list');
-            $this->line('  of a failover or roundrobin mailer.');
+
+            if (app(TransportDeliverability::class)->legacyDriverDecides()) {
+                $this->line('  Laravel reads mail.driver before MAIL_MAILER, and a mail.url beside it that names a');
+                $this->line('  transport before mail.driver. Change the one that decides to a transport that sends,');
+                $this->line('  or remove both and point MAIL_MAILER at a mailer that sends.');
+                $this->line('  Keep log and array out of the list of a failover or roundrobin mailer.');
+            } else {
+                $this->line('  Point MAIL_MAILER at a mailer that sends, and keep log and array out of the list');
+                $this->line('  of a failover or roundrobin mailer.');
+            }
+
             $this->newLine();
         }
 

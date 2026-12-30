@@ -4,6 +4,16 @@ This guide documents the changes you need to make when upgrading between
 breaking versions of `pushery/legal-consent-for-laravel`. Because the package is
 still `0.x`, a **minor** bump may contain breaking changes (SemVer `0.y.z`).
 
+## 0.69.0 → 0.69.1
+
+**Nothing is required of you**, unless code of yours runs a command of the package and hands it a switch as text, or change notices go out through a mailer that ends on `log` or `array` and whose `url` is set to something other than text, such as `false` or an object. For a `mail.driver` of an older mail configuration, that is `mail.url`.
+
+**Check the switches your code hands over.** `Artisan::call()` and `tenants:run --option=…` of `stancl/tenancy` can hand a switch over as text. Every command of the package now reads `1`, `true`, `yes` and `on` as set, and `0`, `false`, `no` and `off` as not set. An empty text or any other word ends the command before it reads or writes anything. Until now `legal-consent:dispatch-notices`, `legal-consent:publish` and `legal-consent:changes` took `false`, `no` and `off` for set. So a call with `--dry-run` set to `false`, which was a dry run, now sends the notices or publishes the document. Nothing changes on the command line.
+
+**Point the change notices at a transport that sends.** The package took every such mailer for one that delivers. It reads the `url` as Laravel does now, so these notices are held back as the next section describes, and `php artisan legal-consent:doctor` names a default mailer of that kind. The transport the `url` names wins over the `driver` beside it, which decides where the `url` names none. Change the one that decides: beside a `mail.driver`, Laravel does not read `mail.default`.
+
+An agreement by silence that was booked below a major version the party already held stays in the ledger. The page therefore asks for that major once more, and the next acceptance settles it.
+
 ## 0.68.0 → 0.69.0
 
 Nothing is required of you, unless change notices go out through a mailer that ends on `log` or `array` outside your tests, a morph map gives your user model its own class name or, on MySQL, an alias that differs from it in case alone, a contract of yours runs on for a while after `Consent::terminate()`, an objection window of a deemed-consent change has closed in your application, a class of your own implements `ConsentManager` or calls `EnforceableDocumentCache::governingVersionOf()` or `NoticeAttempts::unreachable()`, you published the re-consent form, or you translated the package's screens into a language it does not ship.

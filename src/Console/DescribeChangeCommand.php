@@ -8,6 +8,7 @@ use Illuminate\Console\Command;
 use Pushery\LegalConsent\Console\Concerns\RunsPerTenant;
 use Pushery\LegalConsent\Models\LegalChangeSet;
 use Pushery\LegalConsent\Support\ChangeItemsAuthor;
+use Pushery\LegalConsent\Support\ReadsSwitches;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Formatter\OutputFormatter;
 
@@ -23,6 +24,7 @@ use Symfony\Component\Console\Formatter\OutputFormatter;
 #[AsCommand(name: 'legal-consent:changes')]
 final class DescribeChangeCommand extends Command
 {
+    use ReadsSwitches;
     use RunsPerTenant;
 
     protected $signature = 'legal-consent:changes

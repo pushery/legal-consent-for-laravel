@@ -15,6 +15,7 @@ use Pushery\LegalConsent\Models\LegalDocument;
 use Pushery\LegalConsent\Models\Scopes\TenantScope;
 use Pushery\LegalConsent\Support\DocumentMatrix;
 use Pushery\LegalConsent\Support\LegalDocumentPublisher;
+use Pushery\LegalConsent\Support\ReadsSwitches;
 use Pushery\LegalConsent\Support\TenantContext;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Formatter\OutputFormatter;
@@ -58,6 +59,8 @@ use Symfony\Component\Console\Formatter\OutputFormatter;
 #[AsCommand(name: 'legal-consent:verify-documents')]
 final class VerifyDocumentsCommand extends Command
 {
+    use ReadsSwitches;
+
     /** Active versions read per page. A version carries its rendered text, so this bounds the walk's memory. */
     private const int PAGE = 50;
 

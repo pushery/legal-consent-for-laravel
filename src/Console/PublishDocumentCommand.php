@@ -20,6 +20,7 @@ use Pushery\LegalConsent\Support\CalendarDate;
 use Pushery\LegalConsent\Support\DocumentMatrix;
 use Pushery\LegalConsent\Support\LegalDocumentPublisher;
 use Pushery\LegalConsent\Support\PublishedDocumentReader;
+use Pushery\LegalConsent\Support\ReadsSwitches;
 use Pushery\LegalConsent\Support\SourceLanguageFallback;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Formatter\OutputFormatter;
@@ -60,6 +61,7 @@ use ValueError;
 #[AsCommand(name: 'legal-consent:publish')]
 final class PublishDocumentCommand extends Command
 {
+    use ReadsSwitches;
     use RunsPerTenant;
 
     protected $signature = 'legal-consent:publish

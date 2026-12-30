@@ -15,6 +15,7 @@ use Pushery\LegalConsent\Models\LegalDraft;
 use Pushery\LegalConsent\Support\DocumentMatrix;
 use Pushery\LegalConsent\Support\LegalDraftSet;
 use Pushery\LegalConsent\Support\LegalDraftWriter;
+use Pushery\LegalConsent\Support\ReadsSwitches;
 use Pushery\LegalConsent\Support\TableLookup;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Formatter\OutputFormatter;
@@ -35,6 +36,7 @@ use Symfony\Component\Console\Formatter\OutputFormatter;
 #[AsCommand(name: 'legal-consent:review')]
 final class ReviewCommand extends Command
 {
+    use ReadsSwitches;
     use RunsPerTenant;
 
     protected $signature = 'legal-consent:review

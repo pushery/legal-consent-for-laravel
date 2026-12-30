@@ -31,6 +31,7 @@ use Pushery\LegalConsent\Support\AffectedSubjectResolver;
 use Pushery\LegalConsent\Support\IntegerSetting;
 use Pushery\LegalConsent\Support\NoticeAttempts;
 use Pushery\LegalConsent\Support\NoticeMailConfig;
+use Pushery\LegalConsent\Support\ReadsSwitches;
 use Pushery\LegalConsent\Support\ReportedNotificationFailures;
 use Pushery\LegalConsent\Support\TransportDeliverability;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -88,6 +89,7 @@ use Throwable;
 #[AsCommand(name: 'legal-consent:dispatch-notices')]
 final class DispatchDueLegalNoticesCommand extends Command implements Isolatable
 {
+    use ReadsSwitches;
     use SkipsWhenTablesAreMissing;
 
     /** Subjects per batch — one attempts record and one token lookup per ledger per chunk. */
@@ -377,7 +379,7 @@ final class DispatchDueLegalNoticesCommand extends Command implements Isolatable
                 $version->key,
                 $version->version,
                 $version->locale,
-                $this->whyUnreachable($subjects, $mailer),
+                $this->whyUnreachable($subjects, $mailer, $transports->legacyDriverDecides()),
             )));
         }
 
@@ -389,8 +391,9 @@ final class DispatchDueLegalNoticesCommand extends Command implements Isolatable
      *
      * @param  array{0: string, 1: list<string>}|null  $mailer  the default mailer with the transports it
      *                                                          reaches that deliver to nobody, where it does
+     * @param  bool  $legacyDriver  whether a legacy `mail.driver` decides that mailer
      */
-    private function whyUnreachable(int $subjects, ?array $mailer): string
+    private function whyUnreachable(int $subjects, ?array $mailer, bool $legacyDriver): string
     {
         if ($mailer === null) {
             return sprintf(
@@ -402,11 +405,16 @@ final class DispatchDueLegalNoticesCommand extends Command implements Isolatable
 
         [$name, $dropping] = $mailer;
 
+        $repair = $legacyDriver
+            ? 'Laravel reads mail.driver before MAIL_MAILER, and a mail.url beside it that names a transport before mail.driver. Change the one that decides to a transport that sends, or remove both and point MAIL_MAILER at a mailer that sends. Keep log and array out'
+            : 'Point MAIL_MAILER at a mailer that sends, keep log and array out';
+
         return sprintf(
-            "%d subject(s) have no proof of their notice and no attempt left, and it is still owed. The rows of legal_notice_attempts say who they are. The default mailer '%s' reaches a transport that delivers to nobody (%s), and a notice goes out on it unless its class names another. Point MAIL_MAILER at a mailer that sends, keep log and array out of the list of a failover or roundrobin mailer, and run `legal-consent:renotify`. Where the class names a mailer of its own, correct that one or the address.",
+            "%d subject(s) have no proof of their notice and no attempt left, and it is still owed. The rows of legal_notice_attempts say who they are. The default mailer '%s' reaches a transport that delivers to nobody (%s), and a notice goes out on it unless its class names another. %s of the list of a failover or roundrobin mailer, and run `legal-consent:renotify`. Where the class names a mailer of its own, correct that one or the address.",
             $subjects,
             $name,
             implode(', ', $dropping),
+            $repair,
         );
     }
 

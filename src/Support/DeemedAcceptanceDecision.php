@@ -79,6 +79,7 @@ final class DeemedAcceptanceDecision
         // major carries the change it announced. A subject who accepted the later version holds the
         // change already, and so does one this sweep deemed, because the row of a deemed acceptance
         // names $version itself or a later one that carries it ({@see versionAgreedTo()}).
+        // The row may also be a higher major accepted in another language ({@see latestThatCounts()}).
         return version_compare($latest->document_version, $version->version, '<');
     }
 
@@ -108,7 +109,9 @@ final class DeemedAcceptanceDecision
      * well. An objection counts in all of them, and so does the version a party holds, so an agreement booked
      * in the first language would take away the objection the notice in another one still offers. Nobody is
      * bound to $change before the last of these deadlines. A language published after the agreement was booked
-     * is not known here yet, and it undoes no agreement.
+     * is not known here yet, and it undoes no agreement. One that has published a new major since still counts:
+     * its banner and its form show the new major alone, but its notice named the deadline, and an objection that
+     * is recorded another way counts until then.
      */
     public function stillOpenBefore(LegalDocument $change, CarbonImmutable $now): ?LegalDocument
     {
@@ -142,6 +145,10 @@ final class DeemedAcceptanceDecision
      * contract before objecting stays ended. They are a party to the text of $version again once they
      * expressly accept the document in its language, and no objection from before the termination counts
      * from then on. An agreement booked from their silence settles neither an objection nor a termination.
+     *
+     * An acceptance of a higher major than $version's, in whatever language, decides instead of the action in the
+     * language of $version while it is the newest one that is not neutral, which is what the subject holds. An
+     * agreement booked from their silence would be newer than it and lower the major held.
      */
     public function latestThatCounts(Model $subject, LegalDocument $version): ?LegalConsent
     {
@@ -163,10 +170,16 @@ final class DeemedAcceptanceDecision
             ->cursor();
 
         $inItsLanguage = null;
+        $holding = null;
         $partyAgain = false;
         $acceptedSince = [];
 
         foreach ($rows as $row) {
+            // The row the gate reads the major held from: the newest one that is not neutral, in any language.
+            if (! $row->action->isNeutral()) {
+                $holding ??= $row;
+            }
+
             if ($row->action === ConsentAction::Objected) {
                 if ($this->answers($row, $version) || $this->standsAgainstAnEarlierChange($row, $version, $acceptedSince)) {
                     return $row;
@@ -178,7 +191,7 @@ final class DeemedAcceptanceDecision
             // Accepted again in the language of $version, the subject is a party to that text again. What
             // they did before they ended the contract says nothing about the one they entered since.
             if ($row->action === ConsentAction::Terminated) {
-                return $partyAgain ? $inItsLanguage : $row;
+                return $partyAgain ? $this->unlessAHigherMajorIsHeld($inItsLanguage, $holding, $version) : $row;
             }
 
             $expressly = $row->action->isAccepting() && $row->action !== ConsentAction::DeemedAccepted;
@@ -193,7 +206,17 @@ final class DeemedAcceptanceDecision
             }
         }
 
-        return $inItsLanguage;
+        return $this->unlessAHigherMajorIsHeld($inItsLanguage, $holding, $version);
+    }
+
+    /**
+     * $holding where it accepts a higher major than the one of $version, $inItsLanguage otherwise.
+     */
+    private function unlessAHigherMajorIsHeld(?LegalConsent $inItsLanguage, ?LegalConsent $holding, LegalDocument $version): ?LegalConsent
+    {
+        return $holding instanceof LegalConsent && $holding->action->isAccepting() && $holding->document_major_version > $version->major_version
+            ? $holding
+            : $inItsLanguage;
     }
 
     /**
