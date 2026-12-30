@@ -121,7 +121,9 @@ Every option in `config/legal-consent.php` is documented inline. The ones that u
   mailer that sends: for one that ends on the `log` or `array` transport, directly or inside a
   `failover` or `roundrobin` mailer, each notice is held back outside the tests and counts as
   failed. Set `MAIL_MAILER` before the first publish that notifies anyone; `legal-consent:doctor`
-  names such a default mailer.
+  names such a default mailer. Laravel reads a `mail.driver` of an older mail configuration before
+  `MAIL_MAILER`, and a `mail.url` beside it that names a transport before the driver, so where there
+  is such a driver, change the one of the two that decides.
 - `retention_after_end` + `schedule.prune` — retention is a statement until the sweep is switched on.
   `LEGAL_CONSENT_RETENTION_AFTER_END` sets it without publishing the config, as
   `LEGAL_CONSENT_DOUBLE_OPT_IN_CONFIRM_WITHIN` sets `double_opt_in.confirm_within`.
@@ -433,8 +435,11 @@ Three task names are the ordinary beat — `legal-consent:prune`, `legal-consent
   reach a listener.
 - `legal-consent:dispatch-notices.unreachable` — subjects whose notice failed
   `notifications.max_attempts` times. It is still owed. When the default mailer reaches `log` or
-  `array`, the report names it: point `MAIL_MAILER` at a mailer that sends. Otherwise correct the
-  address, or erase the subject. Then run `legal-consent:renotify`.
+  `array`, the report names it: point `MAIL_MAILER` at a mailer that sends, or, where a
+  `mail.driver` of an older mail configuration is set, which Laravel reads before `MAIL_MAILER`,
+  change the one that decides instead: the driver, or the `mail.url` beside it where that names a
+  transport, because Laravel reads that one first. Otherwise correct the address, or erase the
+  subject. Then run `legal-consent:renotify`.
 - `legal-consent:dispatch-notices.expired` — a deemed-consent version still owed its notice after
   the objection deadline had passed. Such a notice can found no acceptance, so nothing is sent: the
   subjects it did not reach need a new version with a new objection deadline.

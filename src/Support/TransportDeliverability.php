@@ -9,6 +9,7 @@ use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\ConfigurationUrlParser;
 use InvalidArgumentException;
+use Stringable;
 use UnitEnum;
 
 /**
@@ -85,6 +86,16 @@ final readonly class TransportDeliverability
     public function judgesMailers(): bool
     {
         return ! $this->app->runningUnitTests();
+    }
+
+    /**
+     * Whether a legacy `mail.driver` stands for every mailer. Laravel then leaves `mail.default`
+     * unread, so advice to change `MAIL_MAILER` alone would change nothing. The driver names the
+     * transport only where no `mail.url` beside it names one.
+     */
+    public function legacyDriverDecides(): bool
+    {
+        return $this->legacyDriver() !== null;
     }
 
     /**
@@ -202,8 +213,8 @@ final readonly class TransportDeliverability
     /**
      * The configuration the mail manager builds the mailer from: the whole `mail` block under a legacy
      * `mail.driver`, the mailer's own entry otherwise, and the transport the scheme of its `url` names
-     * where it has one. Null for a mailer that is not configured, and for a `url` Laravel cannot parse
-     * or that is no string, which makes the send throw.
+     * where it has one. Null for a mailer that is not configured, and for a `url` Laravel cannot read,
+     * which makes the send throw.
      *
      * @return array<array-key, mixed>|null
      */
@@ -217,7 +228,9 @@ final readonly class TransportDeliverability
             return is_array($config) ? $config : null;
         }
 
-        if (! is_string($config['url'])) {
+        $url = $this->urlAsText($config['url']);
+
+        if ($url === null) {
             return null;
         }
 
@@ -230,12 +243,26 @@ final readonly class TransportDeliverability
         }
 
         try {
-            $parsed = new ConfigurationUrlParser()->parseConfiguration($keyed);
+            $parsed = new ConfigurationUrlParser()->parseConfiguration([...$keyed, 'url' => $url]);
         } catch (InvalidArgumentException) {
             return null;
         }
 
         return [...$config, ...$parsed, 'transport' => $parsed['driver'] ?? null];
+    }
+
+    /**
+     * A `url` as the text Laravel's parser reads in it, which is empty where it passes over the value, as over `false`.
+     * Null where it cannot read the value, such as a list.
+     *
+     * @param  mixed  $url  what the configuration holds, a text in all but the rarest case
+     */
+    private function urlAsText(mixed $url): ?string
+    {
+        return match (true) {
+            is_scalar($url), $url instanceof Stringable => (string) $url,
+            default => $url === [] ? '' : null,
+        };
     }
 
     /** A legacy `mail.driver`, which Laravel's mail manager reads before every other mail setting. */

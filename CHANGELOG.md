@@ -4,6 +4,15 @@ All notable changes to `pushery/legal-consent-for-laravel` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and
 the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.69.1] - 2026-12-30
+
+### Fixed
+
+- **A dry run that code asks for writes nothing.** A switch handed over from code can arrive as the text `1`, as with `tenants:run legal-consent:draft-from-source --option=dry-run=1` of `stancl/tenancy`. `legal-consent:draft-from-source` took it for no dry run and wrote the drafts, and it passed over `--refresh`, `--replace-unchecked` and `--reviewed` the same way. `legal-consent:verify-documents` reported a placeholder as a warning although `--placeholders-fail` was asked for. Every command of the package now reads such a switch as on or off, and refuses an empty value or any other word before it reads or writes anything. The texts `false`, `no` and `off` used to count as set in `legal-consent:dispatch-notices`, `legal-consent:publish` and `legal-consent:changes`. They count as not set now, so a call with `--dry-run` set to `false` starts the real run. Nothing changes on the command line.
+- **The advice about a mailer that sends to nobody names the setting that decides.** Laravel reads a `mail.driver` of an older mail configuration before `mail.default`, so pointing `MAIL_MAILER` at another mailer changed nothing there, and it reads a `mail.url` beside it that names a transport before the driver. `legal-consent:doctor` and the report of `legal-consent:dispatch-notices` now say so and ask to change the one that decides: the `mail.url` where it names a transport, the `mail.driver` otherwise. Removing both is the other way. Without a `mail.driver` the advice is as before.
+- **Silence on a deemed change books no agreement below a major the party already holds.** A party who was told of a change in one language and then accepted a new major in another was still recorded as agreeing to the change by silence once its window closed. That agreement became the newest one on file, so the page in the other language asked for the new major again. `legal-consent:close-objection-windows` books nothing for such a party now. An agreement already booked this way stays in the ledger, and accepting the new major once more settles it.
+- **A notice that stays in the log gets no delivery proof beside a `mail.url` that is no text either.** Beside a `mail.driver` of an older mail configuration, Laravel passes over a `url` of `false`, finds no transport in `true` or a number, and reads the text of an object such as `Uri::of('log://localhost')`. The deliverability check took each of them for a mailer that delivers, also with `mail.driver` on `log`. It reads them as Laravel does now, an object in the entry of a mailer as well: such a notice is held back before it is sent, and the attempt counts as failed.
+
 ## [0.69.0] - 2026-12-24
 
 ### Changed
@@ -3700,7 +3709,8 @@ its recorded row from the same resolution, so the consent section stays dormant 
   consumed `fallback_locale`, and locale validation on publish.
 - Publishable config, de/en translations, and optional framework-agnostic Blade UI stubs.
 
-[Unreleased]: https://github.com/pushery/legal-consent-for-laravel/compare/v0.69.0...HEAD
+[Unreleased]: https://github.com/pushery/legal-consent-for-laravel/compare/v0.69.1...HEAD
+[0.69.1]: https://github.com/pushery/legal-consent-for-laravel/compare/v0.69.0...v0.69.1
 [0.69.0]: https://github.com/pushery/legal-consent-for-laravel/compare/v0.68.0...v0.69.0
 [0.68.0]: https://github.com/pushery/legal-consent-for-laravel/compare/v0.67.0...v0.68.0
 [0.67.0]: https://github.com/pushery/legal-consent-for-laravel/compare/v0.66.0...v0.67.0
