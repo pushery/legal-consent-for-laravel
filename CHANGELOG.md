@@ -4,6 +4,21 @@ All notable changes to `pushery/legal-consent-for-laravel` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and
 the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.70.0] - 2026-12-31
+
+### Added
+
+- **`legal-consent:doctor` names each version still active in a language that `legal-consent.locales` no longer lists.** Dropping a language withdraws nothing, so such a version stays the record of what was accepted.
+- **`NoticeMode::asksForAgreement()` answers whether a notice mode asks for an agreement.** `--deemed` and `--active` do, `--editorial` and `--info` do not.
+
+### Changed
+
+- **The WireKit views are chosen from WireKit 2.76.0 on.** A host on WireKit 2.75.1 or older gets the plain views until it updates WireKit, and the suggestion names 2.76.0.
+
+### Fixed
+
+- **A language dropped from `legal-consent.locales` no longer holds up corrections and notices in the others.** Its published version stays active, and a publish compared its notice mode with that version as well. With `1.1.0` out as `--info` in seven languages and five of them dropped, `1.1.1 --editorial` was refused in the other two, and the message asked for the five to be published along, which the list no longer allows. `--editorial` and `--info` ask nobody for an agreement, so they are compared with the listed languages only. `--deemed` and `--active` are still refused, because agreements given in the dropped language may be on file, and the message names the ways that are open: the next major version, and for `--deemed` listing the language again and publishing every language together. `legal-consent:verify-documents` passes over a dropped language in the same way, beside an `--editorial` or `--info` version.
+
 ## [0.69.1] - 2026-12-30
 
 ### Fixed
@@ -3709,7 +3724,8 @@ its recorded row from the same resolution, so the consent section stays dormant 
   consumed `fallback_locale`, and locale validation on publish.
 - Publishable config, de/en translations, and optional framework-agnostic Blade UI stubs.
 
-[Unreleased]: https://github.com/pushery/legal-consent-for-laravel/compare/v0.69.1...HEAD
+[Unreleased]: https://github.com/pushery/legal-consent-for-laravel/compare/v0.70.0...HEAD
+[0.70.0]: https://github.com/pushery/legal-consent-for-laravel/compare/v0.69.1...v0.70.0
 [0.69.1]: https://github.com/pushery/legal-consent-for-laravel/compare/v0.69.0...v0.69.1
 [0.69.0]: https://github.com/pushery/legal-consent-for-laravel/compare/v0.68.0...v0.69.0
 [0.68.0]: https://github.com/pushery/legal-consent-for-laravel/compare/v0.67.0...v0.68.0

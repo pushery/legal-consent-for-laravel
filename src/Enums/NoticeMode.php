@@ -84,6 +84,17 @@ enum NoticeMode: string
     }
 
     /**
+     * Whether the change stands on the subject's agreement, given by acceptance or by silence. That
+     * agreement counts for the major version in every language. So such a change is compared with
+     * the active version of every language, one no longer listed included, and a silent or an
+     * info-only change, which asks for none, with the listed languages only.
+     */
+    public function asksForAgreement(): bool
+    {
+        return $this === self::DeemedConsent || $this === self::ActiveReconsent;
+    }
+
+    /**
      * Only a deemed-consent change runs an objection window — the § 308 Nr. 5 lit. a
      * period plus the lit. b "silence = consent" warning that makes the fiction valid.
      */
