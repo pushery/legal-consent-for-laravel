@@ -11,6 +11,7 @@ use InvalidArgumentException;
 use Pushery\LegalConsent\Content\AcceptanceWording;
 use Pushery\LegalConsent\Content\Drivers\DraftDocumentSource;
 use Pushery\LegalConsent\Content\RenderPipeline;
+use Pushery\LegalConsent\Enums\NoticeMode;
 use Pushery\LegalConsent\Models\LegalDocument;
 use Pushery\LegalConsent\Models\Scopes\TenantScope;
 use Pushery\LegalConsent\Support\DocumentMatrix;
@@ -32,6 +33,8 @@ use Symfony\Component\Console\Formatter\OutputFormatter;
  * 2. Notice-mode divergence (hard error) — a (key, major) whose active rows carry different notice
  *    modes across locales. Acceptance is identity-keyed (key + major), so a bound-by-silence
  *    DeemedAccepted holding of one locale would satisfy another locale's hard ActiveReconsent gate.
+ *    A locale `legal-consent.locales` no longer names counts only where a listed one carries a mode
+ *    that asks for agreement and it carries another one, which is what the publisher refuses.
  *    Legacy data can carry this because the publisher classified per (key, locale). It is reported
  *    rather than repaired: the fix is publishing a new, consistent version — never editing frozen
  *    proof.
@@ -267,6 +270,12 @@ final class VerifyDocumentsCommand extends Command
      * mode, or a weaker-proof acceptance in one language satisfies a stronger requirement in
      * another.
      *
+     * The listed languages are compared with each other. A dropped one (`legal-consent.locales` no
+     * longer names it) is compared only with a listed mode that asks for agreement, and left out beside
+     * a silent or informing one, which the publisher allows. Dropped ones are not compared with each
+     * other. So a dropped language still carrying a silent-binding version from before this check goes
+     * unreported beside a major that opened with an active agreement, as the active rows cannot tell it.
+     *
      * Per tenant, because each tenant publishes its own versions: the same major in two tenants is
      * two changes, and their modes have nothing to agree on.
      *
@@ -275,23 +284,54 @@ final class VerifyDocumentsCommand extends Command
      */
     private function divergentNoticeModes(array $groups): array
     {
+        $listed = DocumentMatrix::locales();
         $divergences = [];
 
         foreach ($groups as ['identity' => $identity, 'tenant' => $tenant, 'modes' => $byMode]) {
-            if (count($byMode) < 2) {
+            $compared = [];
+
+            foreach ($byMode as $mode => $locales) {
+                $here = array_values(array_intersect($locales, $listed));
+
+                if ($here !== []) {
+                    $compared[$mode] = $here;
+                }
+            }
+
+            $asking = array_values(array_filter(
+                array_keys($compared),
+                static fn (string $mode): bool => NoticeMode::from($mode)->asksForAgreement(),
+            ));
+            $unreached = [];
+
+            foreach ($byMode as $mode => $locales) {
+                $gone = array_values(array_diff($locales, $listed));
+
+                if ($gone !== [] && $asking !== [] && $asking !== [$mode]) {
+                    $compared[$mode] = [...$compared[$mode] ?? [], ...$gone];
+                    $unreached = [...$unreached, ...$gone];
+                }
+            }
+
+            if (count($compared) < 2) {
                 continue;
             }
 
             $detail = [];
 
-            foreach ($byMode as $mode => $locales) {
+            foreach ($compared as $mode => $locales) {
                 $detail[] = $mode.' ('.implode(', ', $locales).')';
             }
 
             $named = $tenant === '' ? "'{$identity}'" : "'{$identity}' (tenant {$tenant})";
 
+            // No publish reaches a dropped language, so "one mode for every locale" is not open there.
+            $remedy = $unreached === []
+                ? 'Publish a new version with one mode for every locale.'
+                : "No publish reaches a language legal-consent.locales no longer names ('".implode("', '", $unreached)."'): publish the next major version, which asks for an active re-consent.";
+
             $divergences[] = "{$named} carries different notice modes across locales: ".implode(' vs ', $detail)
-                .'. Acceptance is identity-keyed, so one locale\'s weaker-proof acceptance would satisfy another\'s gate. Publish a new version with one mode for every locale.';
+                .". Acceptance is identity-keyed, so one locale's weaker-proof acceptance would satisfy another's gate. {$remedy}";
         }
 
         return $divergences;

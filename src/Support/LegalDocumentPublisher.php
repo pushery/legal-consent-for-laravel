@@ -800,6 +800,11 @@ final readonly class LegalDocumentPublisher
      * them rolls all of them back. The per-locale CLI escape hatch names none, so it is still
      * checked against every sibling.
      *
+     * A language `legal-consent.locales` no longer names cannot be published, while its active
+     * version stays. A mode that asks for no agreement cannot stand in for a stronger one, so it is
+     * compared with the listed languages only. A mode that asks for one is compared with every
+     * active sibling, because a subject's agreement to this major may be on file there.
+     *
      * @param  list<string>  $releasedTogether  the locales published in the same atomic release
      */
     private function assertModeConsistentAcrossLocales(NoticeMode $mode, string $key, string $locale, Document $rendered, array $releasedTogether = []): void
@@ -819,31 +824,65 @@ final readonly class LegalDocumentPublisher
             return;
         }
 
-        $siblings = LegalDocument::model()::query()
+        $listed = DocumentMatrix::locales();
+
+        $query = LegalDocument::model()::query()
             ->select(['locale', 'notice_mode', 'requires_reconsent'])
             ->where('key', $key)
             ->where('major_version', $rendered->majorVersion)
             ->whereNotIn('locale', [$locale, ...$releasedTogether])
-            ->where('is_active', true)
-            ->get();
+            ->where('is_active', true);
 
-        $siblingLocales = [];
-
-        foreach ($siblings as $sibling) {
-            $siblingLocales[] = $sibling->locale;
+        if (! $mode->asksForAgreement()) {
+            $query->whereIn('locale', $listed);
         }
 
-        foreach ($siblings as $sibling) {
-            if ($sibling->noticeMode() !== $mode) {
-                $together = implode(',', array_unique([$locale, ...$releasedTogether, ...$siblingLocales]));
+        $listedSiblings = [];
+        $droppedInConflict = [];
+        $blocking = null;
 
-                throw LegalPublishRefused::because(
-                    PublishRefusal::ModeDiffersAcrossLanguages,
-                    "'{$key}' major {$rendered->majorVersion} is already active in '{$sibling->locale}' as {$sibling->noticeMode()->value}; publishing '{$locale}' as {$mode->value} would make one change bind by two different standards. Acceptance is identity-keyed, so the weaker one would satisfy the stronger one's gate — release every locale of a version with the same notice mode, together: `php artisan legal-consent:publish {$key} --locales={$together} {$this->consoleFlagFor($mode)}`, or Release in the admin screen for a text on the drafts store.",
-                    ['major' => $rendered->majorVersion, 'other_language' => $sibling->locale, 'language' => $locale],
-                );
+        foreach ($query->get() as $sibling) {
+            $isListed = in_array($sibling->locale, $listed, true);
+
+            if ($isListed) {
+                $listedSiblings[] = $sibling->locale;
+            }
+
+            if ($sibling->noticeMode() === $mode) {
+                continue;
+            }
+
+            $blocking ??= $sibling;
+
+            if (! $isListed) {
+                $droppedInConflict[] = "'{$sibling->locale}'";
             }
         }
+
+        if (! $blocking instanceof LegalDocument) {
+            return;
+        }
+
+        // A command that names a dropped language is refused, so it names the listed ones, and a
+        // conflict with a dropped one leaves no command at all. Listing it again opens no way for an
+        // active re-consent, which assertGatingModeRaisesTheMajor() refuses within the same major.
+        $together = implode(',', array_unique([$locale, ...$releasedTogether, ...$listedSiblings]));
+        $dropped = implode(', ', $droppedInConflict);
+
+        $unreachable = "no publish reaches a language legal-consent.locales no longer names ({$dropped})";
+        $nextMajor = 'publish the change as the next major version, which asks for an active re-consent.';
+
+        $remedy = match (true) {
+            $droppedInConflict === [] => "release every locale of a version with the same notice mode, together: `php artisan legal-consent:publish {$key} --locales={$together} {$this->consoleFlagFor($mode)}`, or Release in the admin screen for a text on the drafts store.",
+            $mode === NoticeMode::ActiveReconsent => "{$unreachable}: {$nextMajor}",
+            default => "{$unreachable}: add each one back there for this release and release every language together with the same notice mode, or {$nextMajor}",
+        };
+
+        throw LegalPublishRefused::because(
+            PublishRefusal::ModeDiffersAcrossLanguages,
+            "'{$key}' major {$rendered->majorVersion} is already active in '{$blocking->locale}' as {$blocking->noticeMode()->value}; publishing '{$locale}' as {$mode->value} would make one change bind by two different standards. Acceptance is identity-keyed, so the weaker one would satisfy the stronger one's gate — {$remedy}",
+            ['major' => $rendered->majorVersion, 'other_language' => $blocking->locale, 'language' => $locale],
+        );
     }
 
     /** The `legal-consent:publish` flag that classifies a change as this mode. */

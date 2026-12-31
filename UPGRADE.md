@@ -4,6 +4,12 @@ This guide documents the changes you need to make when upgrading between
 breaking versions of `pushery/legal-consent-for-laravel`. Because the package is
 still `0.x`, a **minor** bump may contain breaking changes (SemVer `0.y.z`).
 
+## 0.69.1 → 0.70.0
+
+Nothing is required of you, unless your application runs a WireKit older than 2.76.0.
+
+**Update `pushery/wirekit` to 2.76.0 or newer to keep the WireKit views.** With an older WireKit the package serves its plain views.
+
 ## 0.69.0 → 0.69.1
 
 **Nothing is required of you**, unless code of yours runs a command of the package and hands it a switch as text, or change notices go out through a mailer that ends on `log` or `array` and whose `url` is set to something other than text, such as `false` or an object. For a `mail.driver` of an older mail configuration, that is `mail.url`.

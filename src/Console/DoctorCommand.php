@@ -72,14 +72,18 @@ use ValueError;
  * version. That one is not config drift at all — it is what a correct installation looks like
  * before its first publish, and every page built on it renders empty in silence.
  *
+ * Its counterpart is a version still active in a language `legal-consent.locales` no longer
+ * names, which dropping the language does not withdraw.
+ *
  * Exit codes, because a gate step needs them to be a contract rather than a habit:
  * non-zero for a lost key (the runtime is not what the file says) and for a config that is
- * internally contradictory. Zero for a stale key, an unpublished document, and a list the host
- * deliberately keeps shorter — all real findings worth reading, none of which means the
- * configuration is wrong. A step that goes red on a state the operator chose gets switched off,
- * and then the genuine findings go with it. There is no `--ignore` for the same reason in
- * reverse: an escape hatch over the failing class would hollow this out, and the case that
- * needed one was a false positive, which is fixed rather than made suppressible.
+ * internally contradictory. Zero for a stale key, an unpublished document, a version in a
+ * dropped language, and a list the host deliberately keeps shorter — all real findings worth
+ * reading, none of which means the configuration is wrong. A step that goes red on a state the
+ * operator chose gets switched off, and then the genuine findings go with it. There is no
+ * `--ignore` for the same reason in reverse: an escape hatch over the failing class would hollow
+ * this out, and the case that needed one was a false positive, which is fixed rather than made
+ * suppressible.
  */
 #[AsCommand(name: 'legal-consent:doctor')]
 final class DoctorCommand extends Command
@@ -198,6 +202,40 @@ final class DoctorCommand extends Command
         }
 
         return $missing;
+    }
+
+    /**
+     * Active versions in a language `legal-consent.locales` does not name.
+     *
+     * Dropping a language from the list withdraws nothing: its published version stays active, as
+     * the record of what was shown and accepted.
+     *
+     * @return list<array{0: string, 1: string}> (document key, locale), each combination once
+     */
+    private function activeInDroppedLocales(): array
+    {
+        try {
+            $rows = LegalDocument::model()::query()
+                ->withoutGlobalScope(TenantScope::class)
+                ->where('is_active', true)
+                ->whereNotIn('locale', DocumentMatrix::locales())
+                ->select(['key', 'locale'])
+                ->distinct()
+                ->orderBy('key')
+                ->orderBy('locale')
+                ->get();
+        } catch (Throwable) {
+            // A schema that is not migrated yet has nothing published in any language.
+            return [];
+        }
+
+        $dropped = [];
+
+        foreach ($rows as $row) {
+            $dropped[] = [$row->key, $row->locale];
+        }
+
+        return $dropped;
     }
 
     /**
@@ -990,6 +1028,7 @@ final class DoctorCommand extends Command
      *     firstUse: array{0: string, 1: list<string>}|null,
      *     incoherent: bool,
      *     unpublished: list<array{0: string, 1: string}>,
+     *     droppedLocales: list<array{0: string, 1: string}>,
      *     tamper: list<array{0: string, 1: list<string>}>,
      *     zoneShift: int|null,
      *     databaseCache: array{0: string, 1: string}|null,
@@ -1008,6 +1047,7 @@ final class DoctorCommand extends Command
                 'firstUse' => self::describeFirstUseGate($this->publishedMandatoryKeys(), config('legal-consent.gate.first_use')),
                 'incoherent' => $this->deemedConsentWithoutProof(),
                 'unpublished' => $this->unpublishedCombinations(),
+                'droppedLocales' => $this->activeInDroppedLocales(),
                 'tamper' => $this->tamperEvidenceFindings(),
                 'zoneShift' => $this->sessionZoneShift(),
                 'databaseCache' => $this->databaseBackedDocumentCache(),
@@ -1169,6 +1209,7 @@ final class DoctorCommand extends Command
         $firstUseFinding = $database['firstUse'] ?? null;
         $incoherent = $database['incoherent'] ?? false;
         $unpublished = $database['unpublished'] ?? [];
+        $droppedLocales = $database['droppedLocales'] ?? [];
         $tamperFindings = $database['tamper'] ?? [];
         $zoneShift = $database['zoneShift'] ?? null;
         $databaseCache = $database['databaseCache'] ?? null;
@@ -1360,6 +1401,21 @@ final class DoctorCommand extends Command
 
         if ($unpublished !== []) {
             $this->reportUnpublished($unpublished);
+        }
+
+        if ($droppedLocales !== []) {
+            $this->newLine();
+            $this->warn('These versions are active in a language legal-consent.locales no longer names:');
+            $this->line('  Dropping a language withdraws nothing: the published version stays active, as the record');
+            $this->line('  of what was shown and accepted. There is something to do only if the language is missing');
+            $this->line('  from the list by mistake: add it to legal-consent.locales again.');
+            $this->newLine();
+
+            foreach ($droppedLocales as [$key, $locale]) {
+                $this->line('  <fg=yellow>?</> '.OutputFormatter::escape("{$key} ({$locale})"));
+            }
+
+            $this->newLine();
         }
 
         if ($undeliverable !== []) {

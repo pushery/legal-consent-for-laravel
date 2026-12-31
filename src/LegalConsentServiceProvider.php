@@ -160,7 +160,7 @@ final class LegalConsentServiceProvider extends ServiceProvider
      * which is this constant working rather than failing: the alternative is a Blade tag compiling
      * against a component that is not there, or a dialog that does not close after its action.
      */
-    public const string WIREKIT_MINIMUM = '2.75.1';
+    public const string WIREKIT_MINIMUM = '2.76.0';
 
     /**
      * Whether the bundled migrations are registered automatically. Disable with
